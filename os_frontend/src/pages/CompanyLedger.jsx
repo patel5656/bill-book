@@ -47,7 +47,7 @@ export function CompanyLedger() {
 
   const fetchCompanies = async () => {
     try {
-      const res = await apiClient.get('/customers'); // Alternatively /customers?type=SUPPLIER
+      const res = await apiClient.get('/customers?type=COMPANY');
       if (res.data.success) {
         setCompanies(res.data.data);
       }

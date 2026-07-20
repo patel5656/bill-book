@@ -264,7 +264,7 @@ export function PurchaseInvoice() {
   const finalCalculatedAmount = tempFinalAmount + calculatedTcsAmt;
 
   const allColumnIds = [
-    'sno', 'productCode', 'brand', 'product', 'batch', 'unit', 'primaryOpeningQty', 'secOpeningQty', 'mfgDate', 'expDate', 
+    'sno', 'productCode', 'brand', 'product', 'batch', 'unit', 'primaryOpeningQty', 'secOpeningQty', 
     'hsn', 'gst', 'qty', 'freeQty', 'mrp', 'purchasePrice',
     'salePrice', 'wsPrice', 'price', 'disc1', 'disc2', 'imei', 'amount', 'action'
   ];
@@ -273,7 +273,6 @@ export function PurchaseInvoice() {
   const colVisible = {
     sno: true, productCode: settings.showProductCode, brand: settings.showCompany, product: true,
     batch: true, unit: settings.showUnit, primaryOpeningQty: settings.primaryOpeningQty, secOpeningQty: settings.secOpeningQty,
-    mfgDate: settings.showMfgExpDate, expDate: settings.showMfgExpDate,
     hsn: settings.showHSN, gst: settings.showGST, qty: settings.showQty !== false, freeQty: true,
     mrp: settings.showMRP,
     purchasePrice: settings.showPurchasePrice, salePrice: false,
@@ -285,7 +284,7 @@ export function PurchaseInvoice() {
   const colWidths = {
     sno: '40px', productCode: '90px', brand: '130px', product: 'minmax(200px, 1fr)', batch: '90px', unit: '70px',
     primaryOpeningQty: '100px', secOpeningQty: '100px',
-    mfgDate: '110px', expDate: '110px', hsn: '80px', gst: '80px', qty: '80px', freeQty: '80px',
+    hsn: '80px', gst: '80px', qty: '80px', freeQty: '80px',
     mrp: '80px', purchasePrice: '90px', salePrice: '90px', wsPrice: '90px',
     price: '100px', disc1: '110px', disc2: '110px', imei: '120px', amount: '100px', action: '80px'
   };
@@ -615,8 +614,6 @@ export function PurchaseInvoice() {
               {settings.showUnit && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">UNIT</div>}
               {settings.primaryOpeningQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight"><span>PRIMARY</span><span>OP. QTY</span></div>}
               {settings.secOpeningQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight"><span>SEC</span><span>OP. QTY</span></div>}
-              {settings.showMfgExpDate && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">MFG DT</div>}
-              {settings.showMfgExpDate && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center text-red-300 hover:bg-gray-700 transition-colors">EXP DT</div>}
               {settings.showHSN && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center text-teal-300 hover:bg-gray-700 transition-colors">HSN</div>}
               {settings.showGST && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center text-teal-300 hover:bg-gray-700 transition-colors">GST %</div>}
               {settings.showQty !== false && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center hover:bg-gray-700 transition-colors">QTY</div>}
@@ -769,16 +766,6 @@ export function PurchaseInvoice() {
                 {settings.secOpeningQty && (
                   <div className="border-r border-gray-200 p-1">
                      <input type="number" placeholder="0" value={row.secOpeningQty} onChange={(e) => updateRow(idx, 'secOpeningQty', e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" />
-                  </div>
-                )}
-                {settings.showMfgExpDate && (
-                  <div className="border-r border-gray-200 p-1 flex items-center justify-center">
-                    <input type="date" value={row.mfgDate} onChange={(e) => updateRow(idx, 'mfgDate', e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[11px] outline-none" />
-                  </div>
-                )}
-                {settings.showMfgExpDate && (
-                  <div className="border-r border-gray-200 p-1 flex items-center justify-center">
-                    <input type="date" value={row.expDate} onChange={(e) => updateRow(idx, 'expDate', e.target.value)} className="w-full h-full border border-red-200 rounded-[3px] px-1 text-[11px] outline-none text-red-700 bg-red-50" />
                   </div>
                 )}
                 {settings.showHSN && (

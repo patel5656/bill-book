@@ -71,7 +71,18 @@ export function PrintSetting() {
     partyContactNumber: true,
     partyPanNumber: true,
     partyGstin: true,
-    customFields: [{ name: 'pass BILL3', value: '1' }]
+    customFields: [{ name: 'pass BILL3', value: '1' }],
+    showMrp: true,
+    showPrimaryQty: true,
+    showSecondaryQty: true,
+    showDiscount1: true,
+    showDiscount2: true,
+    showDiscount: true,
+    showUnit: true,
+    showCompanyProductCode: true,
+    showBatchNo: true,
+    showHsn: true,
+    showPurchasePrice: true
   });
 
   const [customization, setCustomization] = useState({
@@ -176,7 +187,7 @@ export function PrintSetting() {
     setTransactionType2(newType);
   };
 
-  const savePrintSettings = async () => {
+  const savePrintSettings = async (showAlertMsg = true) => {
     try {
       const currentConfig = {
         pageSize, transactionType, pdfFormat, footerSettings,
@@ -189,7 +200,7 @@ export function PrintSetting() {
       setAllPrintSettings(finalSettings);
       
       await apiClient.put('/settings', { printSettings: finalSettings });
-      alert('Settings saved to database successfully!');
+      if (showAlertMsg) alert('Settings saved to database successfully!');
       return true;
     } catch (err) {
       console.error('Failed to save print settings:', err);
@@ -247,6 +258,9 @@ export function PrintSetting() {
 
 // Updated handleDownloadPdf to return a boolean indicating success
   const handleDownloadPdf = async (showAlert = false, filename = 'Invoice_Template.pdf') => {
+    // First save the settings to backend
+    await savePrintSettings(false);
+    
     // If the invoice template modal is open, use its ref. Otherwise, use the main preview ref.
     const element = isInvoiceTemplateModalOpen ? invoiceRef.current : previewRef.current;
     if (!element) return false;
@@ -538,19 +552,26 @@ export function PrintSetting() {
                      <tr className="bg-white border-b border-black">
                        <th className="border-r border-black p-1 font-normal">SN</th>
                        <th className="border-r border-black p-1 font-normal text-left">Item<br/>Name</th>
-                       <th className="border-r border-black p-1 font-normal">HSN/SAC</th>
+                       {headerSettings.showCompanyProductCode && <th className="border-r border-black p-1 font-normal">Product<br/>Code</th>}
+                       {headerSettings.showBatchNo && <th className="border-r border-black p-1 font-normal">Batch<br/>No</th>}
+                       {headerSettings.showHsn && <th className="border-r border-black p-1 font-normal">HSN/<br/>SAC</th>}
+                       {headerSettings.showPurchasePrice && <th className="border-r border-black p-1 font-normal">Purchase<br/>Price</th>}
+                       {headerSettings.showMrp && <th className="border-r border-black p-1 font-normal">MRP</th>}
                        <th className="border-r border-black p-1 font-normal">Pcs</th>
+                       {headerSettings.showSecondaryQty && <th className="border-r border-black p-1 font-normal">Sec.<br/>Qty</th>}
+                       {headerSettings.showPrimaryQty && <th className="border-r border-black p-1 font-normal">Pri.<br/>Qty</th>}
                        <th className="border-r border-black p-1 font-normal">Actual<br/>Qty</th>
                        <th className="border-r border-black p-1 font-normal">Qty</th>
+                       {headerSettings.showUnit && <th className="border-r border-black p-1 font-normal">Unit</th>}
                        <th className="border-r border-black p-1 font-normal">Size</th>
                        <th className="border-r border-black p-1 font-normal">Pcs<br/>Rate</th>
                        <th className="border-r border-black p-1 font-normal">Glass</th>
                        <th className="border-r border-black p-1 font-normal">Design</th>
                        <th className="border-r border-black p-1 font-normal">Labour</th>
                        <th className="border-r border-black p-1 font-normal">Polish</th>
-                       <th className="border-r border-black p-1 font-normal">Dis.<br/>1</th>
-                       <th className="border-r border-black p-1 font-normal">Dis.<br/>2</th>
-                       <th className="border-r border-black p-1 font-normal">Total<br/>Dis.</th>
+                       {headerSettings.showDiscount1 && <th className="border-r border-black p-1 font-normal">Dis.<br/>1</th>}
+                       {headerSettings.showDiscount2 && <th className="border-r border-black p-1 font-normal">Dis.<br/>2</th>}
+                       {headerSettings.showDiscount && <th className="border-r border-black p-1 font-normal">Total<br/>Dis.</th>}
                        <th className="border-r border-black p-1 font-normal">GST<br/>(%)</th>
                        <th className="p-1 font-normal text-right">Taxable<br/>Value</th>
                      </tr>
@@ -563,19 +584,26 @@ export function PrintSetting() {
                            {item.name}
                            {item.desc && <><br/><span className="text-[9px]">{item.desc}</span></>}
                          </td>
+                         {headerSettings.showCompanyProductCode && <td className="border-r border-black p-1 pt-2">-</td>}
+                         {headerSettings.showBatchNo && <td className="border-r border-black p-1 pt-2">-</td>}
+                         {headerSettings.showHsn && <td className="border-r border-black p-1 pt-2">-</td>}
+                         {headerSettings.showPurchasePrice && <td className="border-r border-black p-1 pt-2">-</td>}
+                         {headerSettings.showMrp && <td className="border-r border-black p-1 pt-2">{item.mrp || '-'}</td>}
+                         <td className="border-r border-black p-1 pt-2">{item.qty}</td>
+                         {headerSettings.showSecondaryQty && <td className="border-r border-black p-1 pt-2">-</td>}
+                         {headerSettings.showPrimaryQty && <td className="border-r border-black p-1 pt-2">{item.qty}</td>}
                          <td className="border-r border-black p-1 pt-2">-</td>
                          <td className="border-r border-black p-1 pt-2">{item.qty}</td>
-                         <td className="border-r border-black p-1 pt-2">-</td>
-                         <td className="border-r border-black p-1 pt-2">{item.qty}</td>
+                         {headerSettings.showUnit && <td className="border-r border-black p-1 pt-2">-</td>}
                          <td className="border-r border-black p-1 pt-2">-</td>
                          <td className="border-r border-black p-1 pt-2">{item.rate}</td>
                          <td className="border-r border-black p-1 pt-2">-</td>
                          <td className="border-r border-black p-1 pt-2">-</td>
                          <td className="border-r border-black p-1 pt-2">-</td>
                          <td className="border-r border-black p-1 pt-2">-</td>
-                         <td className="border-r border-black p-1 pt-2">{item.discount > 0 ? item.discount : '-'}</td>
-                         <td className="border-r border-black p-1 pt-2">-</td>
-                         <td className="border-r border-black p-1 pt-2">{item.discount > 0 ? item.discount : '-'}</td>
+                         {headerSettings.showDiscount1 && <td className="border-r border-black p-1 pt-2">{item.discount > 0 ? item.discount : '-'}</td>}
+                         {headerSettings.showDiscount2 && <td className="border-r border-black p-1 pt-2">-</td>}
+                         {headerSettings.showDiscount && <td className="border-r border-black p-1 pt-2">{item.discount > 0 ? item.discount : '-'}</td>}
                          <td className="border-r border-black p-1 pt-2">0</td>
                          <td className="p-1 pt-2 text-right">₹{item.taxableValue}</td>
                        </tr>
@@ -763,13 +791,23 @@ export function PrintSetting() {
             {/* Table */}
             <div className="w-full mb-1">
               <PrintDashedLine />
-              <div className="flex w-full py-1 font-bold" style={{ fontSize: `${customization.tableHeadingsFontSize}px` }}>
-                <div className="flex-1 text-left pr-2">{tableSettings.thItemName || 'Item Name'}</div>
-                {tableSettings.showThQty && <div className="w-[35px] text-right">{tableSettings.thQty || 'Qty'}</div>}
-                {tableSettings.showThRate && <div className="w-[45px] text-right">{tableSettings.thRate || 'Rate'}</div>}
-                {tableSettings.showThDiscount && <div className="w-[30px] text-right">{tableSettings.thDiscount || 'Dis.'}</div>}
-                {tableSettings.showThTaxableValue && <div className="w-[55px] text-right">{tableSettings.thTaxableValue || 'Taxable Value'}</div>}
-                {tableSettings.showThTotalAmount && <div className="w-[60px] text-right">{tableSettings.thTotalAmount || 'Total Amount'}</div>}
+              <div className="flex w-full py-1 font-bold overflow-hidden" style={{ fontSize: `${customization.tableHeadingsFontSize}px` }}>
+                <div className="flex-[1.5] text-left pr-1 min-w-0 break-words">{tableSettings.thItemName || 'Item Name'}</div>
+                {headerSettings.showCompanyProductCode && <div className="flex-1 min-w-0 break-all px-0.5 text-right">P.Code</div>}
+                {headerSettings.showBatchNo && <div className="flex-1 min-w-0 break-all px-0.5 text-right">Batch</div>}
+                {headerSettings.showHsn && <div className="flex-1 min-w-0 break-all px-0.5 text-right">HSN</div>}
+                {headerSettings.showPurchasePrice && <div className="flex-1 min-w-0 break-all px-0.5 text-right">P.Price</div>}
+                {headerSettings.showMrp && <div className="flex-1 min-w-0 break-all px-0.5 text-right">MRP</div>}
+                {headerSettings.showPrimaryQty && <div className="flex-1 min-w-0 break-all px-0.5 text-right">Pri.Qty</div>}
+                {headerSettings.showSecondaryQty && <div className="flex-1 min-w-0 break-all px-0.5 text-right">Sec.Qty</div>}
+                {tableSettings.showThQty && <div className="flex-1 min-w-0 break-all px-0.5 text-right">{tableSettings.thQty || 'Qty'}</div>}
+                {headerSettings.showUnit && <div className="flex-1 min-w-0 break-all px-0.5 text-right">Unit</div>}
+                {tableSettings.showThRate && <div className="flex-1 min-w-0 break-all px-0.5 text-right">{tableSettings.thRate || 'Rate'}</div>}
+                {headerSettings.showDiscount1 && <div className="flex-1 min-w-0 break-all px-0.5 text-right">Dis.1</div>}
+                {headerSettings.showDiscount2 && <div className="flex-1 min-w-0 break-all px-0.5 text-right">Dis.2</div>}
+                {(tableSettings.showThDiscount || headerSettings.showDiscount) && <div className="flex-1 min-w-0 break-all px-0.5 text-right">{tableSettings.thDiscount || 'Dis.'}</div>}
+                {tableSettings.showThTaxableValue && <div className="flex-[1.2] min-w-0 break-all px-0.5 text-right">{tableSettings.thTaxableValue || 'Taxable Value'}</div>}
+                {tableSettings.showThTotalAmount && <div className="flex-[1.2] min-w-0 break-all pl-0.5 text-right">{tableSettings.thTotalAmount || 'Total Amount'}</div>}
               </div>
               <PrintDashedLine />
               
@@ -795,26 +833,46 @@ export function PrintSetting() {
                     {item.name === 'Blue Saree' ? (
                       <>
                         <div className="w-full pb-1" style={{ fontSize: `${customization.tableDescriptionFontSize}px` }}>{item.name} {item.desc}</div>
-                        <div className="flex w-full py-0.5">
-                          <div className="flex-1 pr-2"></div>
-                          {tableSettings.showThQty && <div className="w-[35px] text-right">{item.qty}</div>}
-                          {tableSettings.showThRate && <div className="w-[45px] text-right">{item.rate}</div>}
-                          {tableSettings.showThDiscount && <div className="w-[30px] text-right">{item.discount}</div>}
-                          {tableSettings.showThTaxableValue && <div className="w-[55px] text-right">{item.taxableValue}</div>}
-                          {tableSettings.showThTotalAmount && <div className="w-[60px] text-right">{item.totalAmount}</div>}
+                        <div className="flex w-full py-0.5 overflow-hidden">
+                          <div className="flex-[1.5] pr-1 min-w-0"></div>
+                          {headerSettings.showCompanyProductCode && <div className="flex-1 min-w-0 break-all px-0.5 text-right">-</div>}
+                          {headerSettings.showBatchNo && <div className="flex-1 min-w-0 break-all px-0.5 text-right">-</div>}
+                          {headerSettings.showHsn && <div className="flex-1 min-w-0 break-all px-0.5 text-right">-</div>}
+                          {headerSettings.showPurchasePrice && <div className="flex-1 min-w-0 break-all px-0.5 text-right">-</div>}
+                          {headerSettings.showMrp && <div className="flex-1 min-w-0 break-all px-0.5 text-right">{item.mrp || '-'}</div>}
+                          {headerSettings.showPrimaryQty && <div className="flex-1 min-w-0 break-all px-0.5 text-right">{item.qty}</div>}
+                          {headerSettings.showSecondaryQty && <div className="flex-1 min-w-0 break-all px-0.5 text-right">-</div>}
+                          {tableSettings.showThQty && <div className="flex-1 min-w-0 break-all px-0.5 text-right">{item.qty}</div>}
+                          {headerSettings.showUnit && <div className="flex-1 min-w-0 break-all px-0.5 text-right">-</div>}
+                          {tableSettings.showThRate && <div className="flex-1 min-w-0 break-all px-0.5 text-right">{item.rate}</div>}
+                          {headerSettings.showDiscount1 && <div className="flex-1 min-w-0 break-all px-0.5 text-right">{item.discount}</div>}
+                          {headerSettings.showDiscount2 && <div className="flex-1 min-w-0 break-all px-0.5 text-right">-</div>}
+                          {(tableSettings.showThDiscount || headerSettings.showDiscount) && <div className="flex-1 min-w-0 break-all px-0.5 text-right">{item.discount}</div>}
+                          {tableSettings.showThTaxableValue && <div className="flex-[1.2] min-w-0 break-all px-0.5 text-right">{item.taxableValue}</div>}
+                          {tableSettings.showThTotalAmount && <div className="flex-[1.2] min-w-0 break-all pl-0.5 text-right">{item.totalAmount}</div>}
                         </div>
                       </>
                     ) : (
-                      <div className="flex w-full py-0.5">
-                        <div className="flex-1 pr-2 leading-tight">
+                      <div className="flex w-full py-0.5 overflow-hidden">
+                        <div className="flex-[1.5] pr-1 leading-tight min-w-0 break-words">
                           {item.name}
                           {item.desc && <span className="block" style={{ fontSize: `${customization.tableDescriptionFontSize}px` }}>{item.desc}</span>}
                         </div>
-                        {tableSettings.showThQty && <div className="w-[35px] text-right">{item.qty}</div>}
-                        {tableSettings.showThRate && <div className="w-[45px] text-right">{item.rate}</div>}
-                        {tableSettings.showThDiscount && <div className="w-[30px] text-right">{item.discount}</div>}
-                        {tableSettings.showThTaxableValue && <div className="w-[55px] text-right">{item.taxableValue}</div>}
-                        {tableSettings.showThTotalAmount && <div className="w-[60px] text-right">{item.totalAmount}</div>}
+                        {headerSettings.showCompanyProductCode && <div className="flex-1 min-w-0 break-all px-0.5 text-right">-</div>}
+                        {headerSettings.showBatchNo && <div className="flex-1 min-w-0 break-all px-0.5 text-right">-</div>}
+                        {headerSettings.showHsn && <div className="flex-1 min-w-0 break-all px-0.5 text-right">-</div>}
+                        {headerSettings.showPurchasePrice && <div className="flex-1 min-w-0 break-all px-0.5 text-right">-</div>}
+                        {headerSettings.showMrp && <div className="flex-1 min-w-0 break-all px-0.5 text-right">{item.mrp || '-'}</div>}
+                        {headerSettings.showPrimaryQty && <div className="flex-1 min-w-0 break-all px-0.5 text-right">{item.qty}</div>}
+                        {headerSettings.showSecondaryQty && <div className="flex-1 min-w-0 break-all px-0.5 text-right">-</div>}
+                        {tableSettings.showThQty && <div className="flex-1 min-w-0 break-all px-0.5 text-right">{item.qty}</div>}
+                        {headerSettings.showUnit && <div className="flex-1 min-w-0 break-all px-0.5 text-right">-</div>}
+                        {tableSettings.showThRate && <div className="flex-1 min-w-0 break-all px-0.5 text-right">{item.rate}</div>}
+                        {headerSettings.showDiscount1 && <div className="flex-1 min-w-0 break-all px-0.5 text-right">{item.discount}</div>}
+                        {headerSettings.showDiscount2 && <div className="flex-1 min-w-0 break-all px-0.5 text-right">-</div>}
+                        {(tableSettings.showThDiscount || headerSettings.showDiscount) && <div className="flex-1 min-w-0 break-all px-0.5 text-right">{item.discount}</div>}
+                        {tableSettings.showThTaxableValue && <div className="flex-[1.2] min-w-0 break-all px-0.5 text-right">{item.taxableValue}</div>}
+                        {tableSettings.showThTotalAmount && <div className="flex-[1.2] min-w-0 break-all pl-0.5 text-right">{item.totalAmount}</div>}
                       </div>
                     )}
                   </div>
@@ -832,13 +890,23 @@ export function PrintSetting() {
                 const totalFinal = items.reduce((acc, i) => acc + Number(i.totalAmount), 0);
                 return (
                   <>
-                    <div className="flex w-full py-1 font-bold" style={{ fontSize: `${customization.tableTotalFontSize}px` }}>
-                      <div className="flex-1 pr-2">Total</div>
-                      <div className="w-[35px] text-right">{totalQty.toFixed(2)}</div>
-                      <div className="w-[45px] text-right"></div>
-                      <div className="w-[30px] text-right"></div>
-                      <div className="w-[55px] text-right">{totalTaxable.toFixed(2)}</div>
-                      <div className="w-[60px] text-right">{totalFinal.toFixed(2)}</div>
+                    <div className="flex w-full py-1 font-bold overflow-hidden" style={{ fontSize: `${customization.tableTotalFontSize}px` }}>
+                      <div className="flex-[1.5] pr-1 min-w-0 break-words">Total</div>
+                      {headerSettings.showCompanyProductCode && <div className="flex-1 min-w-0 break-all px-0.5 text-right"></div>}
+                      {headerSettings.showBatchNo && <div className="flex-1 min-w-0 break-all px-0.5 text-right"></div>}
+                      {headerSettings.showHsn && <div className="flex-1 min-w-0 break-all px-0.5 text-right"></div>}
+                      {headerSettings.showPurchasePrice && <div className="flex-1 min-w-0 break-all px-0.5 text-right"></div>}
+                      {headerSettings.showMrp && <div className="flex-1 min-w-0 break-all px-0.5 text-right"></div>}
+                      {headerSettings.showPrimaryQty && <div className="flex-1 min-w-0 break-all px-0.5 text-right">{totalQty.toFixed(2)}</div>}
+                      {headerSettings.showSecondaryQty && <div className="flex-1 min-w-0 break-all px-0.5 text-right"></div>}
+                      {tableSettings.showThQty && <div className="flex-1 min-w-0 break-all px-0.5 text-right">{totalQty.toFixed(2)}</div>}
+                      {headerSettings.showUnit && <div className="flex-1 min-w-0 break-all px-0.5 text-right"></div>}
+                      {tableSettings.showThRate && <div className="flex-1 min-w-0 break-all px-0.5 text-right"></div>}
+                      {headerSettings.showDiscount1 && <div className="flex-1 min-w-0 break-all px-0.5 text-right"></div>}
+                      {headerSettings.showDiscount2 && <div className="flex-1 min-w-0 break-all px-0.5 text-right"></div>}
+                      {(tableSettings.showThDiscount || headerSettings.showDiscount) && <div className="flex-1 min-w-0 break-all px-0.5 text-right"></div>}
+                      {tableSettings.showThTaxableValue && <div className="flex-[1.2] min-w-0 break-all px-0.5 text-right">{totalTaxable.toFixed(2)}</div>}
+                      {tableSettings.showThTotalAmount && <div className="flex-[1.2] min-w-0 break-all pl-0.5 text-right">{totalFinal.toFixed(2)}</div>}
                     </div>
                     <PrintDashedLine />
 
@@ -1557,6 +1625,149 @@ export function PrintSetting() {
                   className={`w-9 h-5 rounded-full relative transition-colors ${headerSettings.showEmail ? 'bg-[#4F46E5]' : 'bg-gray-200 border border-gray-300'}`}
                 >
                   <div className={`absolute top-[2px] w-4 h-4 rounded-full bg-white shadow-sm transition-all ${headerSettings.showEmail ? 'left-[18px]' : 'left-[2px]'}`}></div>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-[13px] text-[#4b5563] font-medium">
+                  MRP
+                  <svg className="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                </div>
+                <button 
+                  onClick={() => setHeaderSettings(prev => ({ ...prev, showMrp: !prev.showMrp }))}
+                  className={`w-9 h-5 rounded-full relative transition-colors ${headerSettings.showMrp ? 'bg-[#4F46E5]' : 'bg-gray-200 border border-gray-300'}`}
+                >
+                  <div className={`absolute top-[2px] w-4 h-4 rounded-full bg-white shadow-sm transition-all ${headerSettings.showMrp ? 'left-[18px]' : 'left-[2px]'}`}></div>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-[13px] text-[#4b5563] font-medium">
+                  Primary Qty
+                  <svg className="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                </div>
+                <button 
+                  onClick={() => setHeaderSettings(prev => ({ ...prev, showPrimaryQty: !prev.showPrimaryQty }))}
+                  className={`w-9 h-5 rounded-full relative transition-colors ${headerSettings.showPrimaryQty ? 'bg-[#4F46E5]' : 'bg-gray-200 border border-gray-300'}`}
+                >
+                  <div className={`absolute top-[2px] w-4 h-4 rounded-full bg-white shadow-sm transition-all ${headerSettings.showPrimaryQty ? 'left-[18px]' : 'left-[2px]'}`}></div>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-[13px] text-[#4b5563] font-medium">
+                  Secondary Qty
+                  <svg className="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                </div>
+                <button 
+                  onClick={() => setHeaderSettings(prev => ({ ...prev, showSecondaryQty: !prev.showSecondaryQty }))}
+                  className={`w-9 h-5 rounded-full relative transition-colors ${headerSettings.showSecondaryQty ? 'bg-[#4F46E5]' : 'bg-gray-200 border border-gray-300'}`}
+                >
+                  <div className={`absolute top-[2px] w-4 h-4 rounded-full bg-white shadow-sm transition-all ${headerSettings.showSecondaryQty ? 'left-[18px]' : 'left-[2px]'}`}></div>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-[13px] text-[#4b5563] font-medium">
+                  Discount 1
+                  <svg className="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                </div>
+                <button 
+                  onClick={() => setHeaderSettings(prev => ({ ...prev, showDiscount1: !prev.showDiscount1 }))}
+                  className={`w-9 h-5 rounded-full relative transition-colors ${headerSettings.showDiscount1 ? 'bg-[#4F46E5]' : 'bg-gray-200 border border-gray-300'}`}
+                >
+                  <div className={`absolute top-[2px] w-4 h-4 rounded-full bg-white shadow-sm transition-all ${headerSettings.showDiscount1 ? 'left-[18px]' : 'left-[2px]'}`}></div>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-[13px] text-[#4b5563] font-medium">
+                  Discount 2
+                  <svg className="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                </div>
+                <button 
+                  onClick={() => setHeaderSettings(prev => ({ ...prev, showDiscount2: !prev.showDiscount2 }))}
+                  className={`w-9 h-5 rounded-full relative transition-colors ${headerSettings.showDiscount2 ? 'bg-[#4F46E5]' : 'bg-gray-200 border border-gray-300'}`}
+                >
+                  <div className={`absolute top-[2px] w-4 h-4 rounded-full bg-white shadow-sm transition-all ${headerSettings.showDiscount2 ? 'left-[18px]' : 'left-[2px]'}`}></div>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-[13px] text-[#4b5563] font-medium">
+                  Discount
+                  <svg className="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                </div>
+                <button 
+                  onClick={() => setHeaderSettings(prev => ({ ...prev, showDiscount: !prev.showDiscount }))}
+                  className={`w-9 h-5 rounded-full relative transition-colors ${headerSettings.showDiscount ? 'bg-[#4F46E5]' : 'bg-gray-200 border border-gray-300'}`}
+                >
+                  <div className={`absolute top-[2px] w-4 h-4 rounded-full bg-white shadow-sm transition-all ${headerSettings.showDiscount ? 'left-[18px]' : 'left-[2px]'}`}></div>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-[13px] text-[#4b5563] font-medium">
+                  Unit
+                  <svg className="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                </div>
+                <button 
+                  onClick={() => setHeaderSettings(prev => ({ ...prev, showUnit: !prev.showUnit }))}
+                  className={`w-9 h-5 rounded-full relative transition-colors ${headerSettings.showUnit ? 'bg-[#4F46E5]' : 'bg-gray-200 border border-gray-300'}`}
+                >
+                  <div className={`absolute top-[2px] w-4 h-4 rounded-full bg-white shadow-sm transition-all ${headerSettings.showUnit ? 'left-[18px]' : 'left-[2px]'}`}></div>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-[13px] text-[#4b5563] font-medium">
+                  Company Product Code
+                  <svg className="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                </div>
+                <button 
+                  onClick={() => setHeaderSettings(prev => ({ ...prev, showCompanyProductCode: !prev.showCompanyProductCode }))}
+                  className={`w-9 h-5 rounded-full relative transition-colors ${headerSettings.showCompanyProductCode ? 'bg-[#4F46E5]' : 'bg-gray-200 border border-gray-300'}`}
+                >
+                  <div className={`absolute top-[2px] w-4 h-4 rounded-full bg-white shadow-sm transition-all ${headerSettings.showCompanyProductCode ? 'left-[18px]' : 'left-[2px]'}`}></div>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-[13px] text-[#4b5563] font-medium">
+                  Batch No
+                  <svg className="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                </div>
+                <button 
+                  onClick={() => setHeaderSettings(prev => ({ ...prev, showBatchNo: !prev.showBatchNo }))}
+                  className={`w-9 h-5 rounded-full relative transition-colors ${headerSettings.showBatchNo ? 'bg-[#4F46E5]' : 'bg-gray-200 border border-gray-300'}`}
+                >
+                  <div className={`absolute top-[2px] w-4 h-4 rounded-full bg-white shadow-sm transition-all ${headerSettings.showBatchNo ? 'left-[18px]' : 'left-[2px]'}`}></div>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-[13px] text-[#4b5563] font-medium">
+                  HSN
+                  <svg className="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                </div>
+                <button 
+                  onClick={() => setHeaderSettings(prev => ({ ...prev, showHsn: !prev.showHsn }))}
+                  className={`w-9 h-5 rounded-full relative transition-colors ${headerSettings.showHsn ? 'bg-[#4F46E5]' : 'bg-gray-200 border border-gray-300'}`}
+                >
+                  <div className={`absolute top-[2px] w-4 h-4 rounded-full bg-white shadow-sm transition-all ${headerSettings.showHsn ? 'left-[18px]' : 'left-[2px]'}`}></div>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-[13px] text-[#4b5563] font-medium">
+                  Purchase Price
+                  <svg className="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                </div>
+                <button 
+                  onClick={() => setHeaderSettings(prev => ({ ...prev, showPurchasePrice: !prev.showPurchasePrice }))}
+                  className={`w-9 h-5 rounded-full relative transition-colors ${headerSettings.showPurchasePrice ? 'bg-[#4F46E5]' : 'bg-gray-200 border border-gray-300'}`}
+                >
+                  <div className={`absolute top-[2px] w-4 h-4 rounded-full bg-white shadow-sm transition-all ${headerSettings.showPurchasePrice ? 'left-[18px]' : 'left-[2px]'}`}></div>
                 </button>
               </div>
             </div>

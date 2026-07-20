@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import apiClient from '../api/apiClient';
-import { X, Printer, Calendar, Paperclip, PlusSquare, Filter, FileDown, Search, ChevronDown, ChevronUp, Edit2, Trash2 } from 'lucide-react';
+import { X, Printer, Calendar, Paperclip, PlusSquare, Filter, FileDown, Search, ChevronDown, ChevronUp, Edit2, Trash2, FileText } from 'lucide-react';
 import { cn } from '../utils';
 import { useSettings } from '../context/SettingsContext';
 
@@ -27,6 +27,7 @@ export function CustomerLedger() {
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentDiscount, setPaymentDiscount] = useState('');
   const [paymentRemark, setPaymentRemark] = useState('');
+  const [showUnpaidModal, setShowUnpaidModal] = useState(false);
 
   const formatDisplayDate = (dateString) => {
     if (!dateString) return "";
@@ -36,6 +37,44 @@ export function CustomerLedger() {
     }
     return dateString;
   };
+
+  const formatDateMMM = (dateStr) => {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    const day = String(d.getDate()).padStart(2, '0');
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const month = months[d.getMonth()];
+    const year = String(d.getFullYear()).slice(-2);
+    return `${day}-${month}-${year}`;
+  };
+
+  const handlePrintEntry = (entry) => {
+    alert(`Printing entry: ${entry.id}`);
+  };
+
+  const handleEditEntry = (entry) => {
+    alert(`Editing entry: ${entry.id}`);
+  };
+
+  const handleDeleteEntry = async (entry) => {
+    if (!window.confirm('Are you sure you want to delete this entry?')) return;
+    
+    try {
+      if (entry.type === 'PAYMENT_IN' || entry.type === 'PAYMENT_OUT') {
+        const res = await apiClient.delete(`/ledger/payment/${entry.rawId}`);
+        if (res.data.success) {
+          fetchLedger(selectedCustomer);
+        }
+      } else {
+        alert('Invoice entries cannot be deleted directly from ledger. Please delete from Sales Invoice page.');
+      }
+    } catch (err) {
+      console.error('Error deleting entry', err);
+      alert('Failed to delete entry');
+    }
+  };
+
   
   useEffect(() => {
     fetchCustomers();
@@ -60,7 +99,7 @@ export function CustomerLedger() {
 
   const fetchCustomers = async () => {
     try {
-      const res = await apiClient.get('/customers');
+      const res = await apiClient.get('/customers?type=CUSTOMER');
       if (res.data.success) {
         setCustomers(res.data.data);
       }
@@ -120,6 +159,51 @@ export function CustomerLedger() {
       console.error('Error adding payment', err);
       alert('Failed to add payment');
     }
+  };
+
+  const getUnpaidBills = () => {
+    if (!selectedCustomer || entries.length === 0) return [];
+
+    // 1. Get all credit invoices
+    const creditInvoices = entries
+      .filter(entry => entry.type === 'INVOICE' && entry.paymentMode === 'Credit')
+      .map(inv => ({
+        id: inv.id,
+        date: inv.date,
+        invoiceNo: inv.voucherNo,
+        billAmt: inv.amount,
+        balanceDue: inv.amount,
+        status: 'Unpaid'
+      }));
+
+    // 2. Sum up total payments received and sales returns (credits)
+    const totalPayments = entries
+      .filter(entry => entry.type === 'PAYMENT_IN' || entry.type === 'SALES_RETURN')
+      .reduce((sum, entry) => sum + (entry.paymentIn || entry.amount || 0), 0);
+
+    // 3. Allocate payments to credit invoices (FIFO)
+    let remainingCredits = totalPayments;
+    const unpaidBills = [];
+
+    for (let inv of creditInvoices) {
+      if (remainingCredits > 0) {
+        if (remainingCredits >= inv.billAmt) {
+          remainingCredits -= inv.billAmt;
+          inv.balanceDue = 0;
+          inv.status = 'Paid';
+        } else {
+          inv.balanceDue = inv.billAmt - remainingCredits;
+          remainingCredits = 0;
+          inv.status = 'Partial';
+        }
+      }
+      
+      if (inv.balanceDue > 0) {
+        unpaidBills.push(inv);
+      }
+    }
+
+    return unpaidBills;
   };
 
   const handleExport = () => {
@@ -211,71 +295,90 @@ export function CustomerLedger() {
                  <span className="text-[13px] font-bold text-[#dc3545]">Account Balance : ₹{(selectedCustomer?.balance || 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</span>
                </div>
                <div className="flex flex-col gap-2">
-                 <div className="relative" ref={dropdownRef}>
-                 <div className="relative flex items-center cursor-pointer" onClick={() => setIsDropdownOpen(true)}>
-                   <input 
-                     type="text"
-                     value={customerSearch}
-                     onChange={(e) => {
-                       setCustomerSearch(e.target.value);
-                       setIsDropdownOpen(true);
-                     }}
-                     placeholder="Select Name"
-                     className="w-full bg-[#add8e6] border border-[#add8e6] text-[#0056b3] placeholder-[#0056b3] rounded-[3px] px-3 py-1.5 pr-10 text-[14px] outline-none font-medium cursor-pointer"
-                   />
-                   <div className="absolute right-2 flex items-center gap-1.5 text-gray-400">
-                     <X className="w-3 h-3 hover:text-gray-600 cursor-pointer" onClick={(e) => { e.stopPropagation(); setCustomerSearch(''); setSelectedCustomer(null); setEntries([]); }} />
-                     {isDropdownOpen ? <ChevronUp className="w-4 h-4 cursor-pointer hover:text-gray-600" /> : <ChevronDown className="w-4 h-4 cursor-pointer hover:text-gray-600" />}
-                   </div>
-                 </div>
-                 
-                 <div className="flex items-end gap-2 mt-2">
-                   <div className="flex flex-col gap-1 flex-1">
-                     <label className="text-[12px] font-bold text-gray-700">From Date</label>
-                     <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="w-full border border-gray-300 rounded-[3px] px-2 py-1.5 text-[13px] outline-none text-gray-800" />
-                   </div>
-                   <div className="flex flex-col gap-1 flex-1">
-                     <label className="text-[12px] font-bold text-gray-700">To Date</label>
-                     <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="w-full border border-gray-300 rounded-[3px] px-2 py-1.5 text-[13px] outline-none text-gray-800" />
-                   </div>
-                   <button onClick={() => fetchLedger()} className="bg-[#007bff] hover:bg-[#0069d9] text-white px-3 py-1.5 rounded-[3px] text-[13px] font-bold transition-colors whitespace-nowrap h-[32px] shadow-sm">
-                     Show Report
-                   </button>
-                 </div>
-               </div>
-                 
-                 {isDropdownOpen && (
-                   <div className="absolute top-full left-0 w-full mt-0.5 bg-white border border-gray-300 rounded-[3px] shadow-xl z-50 max-h-[300px] overflow-y-auto">
-                     {customers.filter(c => c.name.toLowerCase().includes(customerSearch.toLowerCase())).map((c, index) => (
-                       <div 
-                         key={c.id} 
-                         onClick={() => handleSelectCustomer(c)}
-                         className={`p-2 border-b border-gray-200 hover:bg-[#add8e6] cursor-pointer flex justify-between ${selectedCustomer?.id === c.id ? 'bg-[#add8e6]' : 'bg-white'}`}
-                       >
-                         <div className="flex flex-col">
-                           <span className="font-bold text-[13px] text-gray-900">{c.name}</span>
-                           <span className="text-[11px] text-gray-800 font-medium mt-0.5">{c.city || ''} {c.mobile ? `Mobile: ${c.mobile}` : ''}</span>
-                         </div>
-                         <div className="flex flex-col items-end justify-between">
-                           <span className="text-[13px] text-gray-800 font-medium">₹{(c.balance || 0).toLocaleString()}</span>
-                         </div>
-                       </div>
-                     ))}
-                     {customers.filter(c => c.name.toLowerCase().includes(customerSearch.toLowerCase())).length === 0 && (
-                       <div className="p-3 text-center text-[12px] text-gray-500">No customers found</div>
-                     )}
-                   </div>
-                 )}
-               </div>
+                  <div className="relative" ref={dropdownRef}>
+                    <div className="flex items-center gap-2">
+                      <div 
+                        className="relative flex-1 flex items-center cursor-pointer"
+                        onClick={() => setIsDropdownOpen(true)}
+                      >
+                        <input 
+                          type="text"
+                          value={customerSearch}
+                          onChange={(e) => {
+                            setCustomerSearch(e.target.value);
+                            setIsDropdownOpen(true);
+                          }}
+                          placeholder="Select Name"
+                          className="w-full bg-[#add8e6] border border-[#add8e6] text-[#0056b3] placeholder-[#0056b3] rounded-[3px] px-3 py-1.5 pr-10 text-[14px] outline-none font-medium cursor-pointer"
+                        />
+                        <div className="absolute right-2 flex items-center gap-1.5 text-gray-400">
+                          <X className="w-3 h-3 hover:text-gray-600 cursor-pointer" onClick={(e) => { e.stopPropagation(); setCustomerSearch(''); setSelectedCustomer(null); setEntries([]); }} />
+                          {isDropdownOpen ? <ChevronUp className="w-4 h-4 cursor-pointer hover:text-gray-600" /> : <ChevronDown className="w-4 h-4 cursor-pointer hover:text-gray-600" />}
+                        </div>
+                      </div>
+                      <button 
+                        onClick={(e) => { 
+                          e.stopPropagation(); 
+                          if (!selectedCustomer) {
+                            alert("Please select a customer first");
+                            return;
+                          }
+                          setShowUnpaidModal(true); 
+                        }}
+                        className="flex items-center gap-1.5 border border-[#17a2b8] text-[#17a2b8] hover:bg-[#17a2b8] hover:text-white px-3 py-1.5 rounded-[3px] text-[13px] font-medium transition-colors bg-white whitespace-nowrap h-[34px] shadow-sm"
+                      >
+                        <FileText className="w-4 h-4" />
+                        Unpaid Bills
+                      </button>
+                    </div>
+                    
+                    {isDropdownOpen && (
+                      <div className="absolute top-full left-0 w-full mt-0.5 bg-white border border-gray-300 rounded-[3px] shadow-xl z-50 max-h-[300px] overflow-y-auto">
+                        {customers.filter(c => c.name.toLowerCase().includes(customerSearch.toLowerCase())).map((c, index) => (
+                          <div 
+                            key={c.id} 
+                            onClick={() => handleSelectCustomer(c)}
+                            className={`p-2 border-b border-gray-200 hover:bg-[#add8e6] cursor-pointer flex justify-between ${selectedCustomer?.id === c.id ? 'bg-[#add8e6]' : 'bg-white'}`}
+                          >
+                            <div className="flex flex-col">
+                              <span className="font-bold text-[13px] text-gray-900">{c.name}</span>
+                              <span className="text-[11px] text-gray-800 font-medium mt-0.5">{c.city || ''} {c.mobile ? `Mobile: ${c.mobile}` : ''}</span>
+                            </div>
+                            <div className="flex flex-col items-end justify-between">
+                              <span className="text-[13px] text-gray-800 font-medium">₹{(c.balance || 0).toLocaleString()}</span>
+                            </div>
+                          </div>
+                        ))}
+                        {customers.filter(c => c.name.toLowerCase().includes(customerSearch.toLowerCase())).length === 0 && (
+                          <div className="p-3 text-center text-[12px] text-gray-500">No customers found</div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  
+                  <div className="flex items-end gap-2 mt-2">
+                    <div className="flex flex-col gap-1 flex-1">
+                      <label className="text-[12px] font-bold text-gray-700">From Date</label>
+                      <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="w-full border border-gray-300 rounded-[3px] px-2 py-1.5 text-[13px] outline-none text-gray-800" />
+                    </div>
+                    <div className="flex flex-col gap-1 flex-1">
+                      <label className="text-[12px] font-bold text-gray-700">To Date</label>
+                      <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="w-full border border-gray-300 rounded-[3px] px-2 py-1.5 text-[13px] outline-none text-gray-800" />
+                    </div>
+                    <button onClick={() => fetchLedger()} className="bg-[#007bff] hover:bg-[#0069d9] text-white px-3 py-1.5 rounded-[3px] text-[13px] font-bold transition-colors whitespace-nowrap h-[32px] shadow-sm">
+                      Show Report
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
         )}
 
         {/* Data Table */}
         <div className="flex-1 overflow-x-auto overflow-y-hidden min-h-0 w-full">
           <div className="min-w-[900px] flex flex-col h-full">
             {/* Table Header */}
-            <div className="bg-[#343a40] text-white grid grid-cols-[50px_130px_1fr_100px_100px_130px_70px_100px_80px] text-center border-b border-gray-600">
+            <div className="bg-[#343a40] text-white grid grid-cols-[50px_110px_1fr_100px_100px_110px_70px_100px_120px] text-center border-b border-gray-600">
               <div className="border-r border-gray-600 py-2.5 text-[13px] font-bold flex items-center justify-center">
                 #
               </div>
@@ -315,45 +418,91 @@ export function CustomerLedger() {
 
             {/* Render added entries */}
             {entries.map((entry, index) => (
-              <div key={entry.id} className="grid grid-cols-[50px_130px_1fr_100px_100px_130px_70px_100px_80px] bg-white border-b border-gray-200">
+              <div key={entry.id} className={`grid grid-cols-[50px_110px_1fr_100px_100px_110px_70px_100px_120px] border-b border-gray-200 ${
+                entry.type === 'PAYMENT_IN' ? 'bg-[#f0fff4]' :
+                entry.type === 'PAYMENT_OUT' ? 'bg-[#fff5f5]' :
+                entry.type === 'SALES_RETURN' ? 'bg-[#fffbf0]' : 'bg-white'
+              }`}>
                 <div className="border-r border-gray-200 flex items-center justify-center p-1 bg-gray-100 text-[13px]">
                   {index + 1}
                 </div>
                 <div className="border-r border-gray-200 p-1 flex items-center justify-center text-[13px] text-gray-600">
-                  {new Date(entry.date).toLocaleDateString()}
+                  {formatDateMMM(entry.date)}
                 </div>
-                <div className="border-r border-gray-200 p-1 flex items-center justify-center text-[13px] text-gray-600">
-                  {entry.remark || '-'}
+                <div className="border-r border-gray-200 p-1.5 flex flex-col justify-center text-[13px] text-center">
+                  {entry.type === 'INVOICE' ? (
+                    <>
+                      <span className="font-bold text-gray-800">Invoice #</span>
+                      {entry.paymentIn > 0 && (
+                        <span className="text-[11px] text-gray-500 font-medium">
+                          {entry.paymentMode === 'Cash' ? 'Cash Account' : `${entry.paymentMode} Account`}
+                        </span>
+                      )}
+                    </>
+                  ) : entry.type === 'SALES_RETURN' ? (
+                    <span className="font-bold text-gray-800">Sales Return</span>
+                  ) : (
+                    <>
+                      <span className="font-bold text-gray-800">Receipt #</span>
+                      <span className="text-[11px] text-gray-500 font-medium">
+                        {entry.paymentMode === 'Cash' ? 'Cash Account' : `${entry.paymentMode || 'Cash'} Account`}
+                      </span>
+                      {entry.remark && (
+                        <span className="text-[11px] text-[#0056b3] font-medium leading-tight mt-0.5">{entry.remark}</span>
+                      )}
+                    </>
+                  )}
                 </div>
-                <div className="border-r border-gray-200 p-1 flex items-center justify-center text-[13px] text-gray-600">
+                <div className="border-r border-gray-200 p-1 flex items-center justify-center text-[13px] text-gray-600 font-semibold text-[#0056b3]">
                   {entry.voucherNo || '-'}
                 </div>
                 <div className="border-r border-gray-200 p-1 flex items-center justify-center text-[13px] font-bold text-gray-800">
-                  {entry.type === 'INVOICE' && entry.amount > 0 ? entry.amount.toFixed(2) : '-'}
+                  {entry.type === 'INVOICE' && (entry.amount || 0) > 0 ? (entry.amount || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) :
+                   entry.type === 'PAYMENT_OUT' && (entry.amount || 0) > 0 ? <span className="text-[#dc3545]">{(entry.amount || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span> : '-'}
                 </div>
-                <div className="border-r border-gray-200 p-1 flex items-center justify-center text-[13px] font-bold text-[#28a745]">
-                  {entry.paymentIn > 0 ? entry.paymentIn.toFixed(2) : (entry.type === 'PAYMENT_OUT' ? <span className="text-[#dc3545]">(OUT) {entry.amount.toFixed(2)}</span> : '-')}
+                <div className="border-r border-gray-200 p-1 flex items-center justify-center text-[13px] font-bold">
+                  {(entry.paymentIn || 0) > 0 ? (
+                    <span className="text-[#28a745]">{(entry.paymentIn || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                  ) : '-'}
                 </div>
                 <div className="border-r border-gray-200 p-1 flex items-center justify-center text-[13px] text-gray-600">
-                  {entry.discount > 0 ? entry.discount.toFixed(2) : '-'}
+                  {(entry.discount || 0) > 0 ? (entry.discount || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '-'}
                 </div>
-                <div className={`border-r border-gray-200 p-1 flex items-center justify-center text-[13px] font-bold ${entry.balance < 0 ? 'text-[#28a745]' : 'text-[#dc3545]'}`}>
+                <div className={`border-r border-gray-200 p-1 flex items-center justify-center text-[13px] font-bold ${(entry.balance || 0) < 0 ? 'text-[#28a745]' : 'text-[#dc3545]'}`}>
                   {settings.accountingFormat ? (
-                    <>{Math.abs(entry.balance).toFixed(2)} {entry.balance < 0 ? 'Cr' : 'Dr'}</>
+                    <>{Math.abs(entry.balance || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} {(entry.balance || 0) < 0 ? 'Cr' : 'Dr'}</>
                   ) : (
-                    <>{entry.balance.toFixed(2)}</>
+                    <>{(entry.balance || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</>
                   )}
                 </div>
-                <div className="p-1 flex items-center justify-center">
-                  <button className="text-red-500 hover:text-red-700">
-                    <Trash2 className="w-4 h-4" />
+                <div className="p-1 flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                  <button 
+                    onClick={() => handlePrintEntry(entry)} 
+                    className="w-[26px] h-[26px] bg-[#ffc107] hover:bg-[#e0a800] rounded-[3px] flex items-center justify-center transition-colors shadow-sm"
+                    title="Print"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-gray-900" />
+                  </button>
+                  <button 
+                    onClick={() => handleEditEntry(entry)} 
+                    className="w-[26px] h-[26px] bg-[#0d6efd] hover:bg-[#0b5ed7] rounded-[3px] flex items-center justify-center transition-colors shadow-sm"
+                    title="Edit"
+                  >
+                    <Edit2 className="w-3.5 h-3.5 text-white" />
+                  </button>
+                  <button 
+                    onClick={() => handleDeleteEntry(entry)} 
+                    className="w-[26px] h-[26px] bg-[#dc3545] hover:bg-[#c82333] rounded-[3px] flex items-center justify-center transition-colors shadow-sm"
+                    title="Delete"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-white" />
                   </button>
                 </div>
               </div>
             ))}
 
             {/* Input Row */}
-            <div className="grid grid-cols-[50px_130px_1fr_100px_100px_130px_70px_100px_80px] bg-white border-b border-gray-200 no-print">
+            <div className="grid grid-cols-[50px_110px_1fr_100px_100px_110px_70px_100px_120px] bg-white border-b border-gray-200 no-print">
               <div className="border-r border-gray-200 flex items-center justify-center p-1 bg-[#343a40]">
                 <input type="checkbox" className="w-3.5 h-3.5" />
                 <span className="text-white text-[12px] font-bold ml-1">#</span>
@@ -425,28 +574,28 @@ export function CustomerLedger() {
             </div>
 
             {/* Total Row */}
-            <div className="grid grid-cols-[50px_130px_1fr_100px_100px_130px_70px_100px_80px] bg-white border-b border-gray-200 mt-auto">
+            <div className="grid grid-cols-[50px_110px_1fr_100px_100px_110px_70px_100px_120px] bg-white border-b border-gray-200 mt-auto">
               <div className="col-span-4 border-r border-gray-200 p-2 flex items-center justify-end">
                 <span className="font-bold text-[14px] text-gray-800">Total</span>
               </div>
               <div className="border-r border-gray-200 p-2 flex items-center justify-center">
                 <span className="font-bold text-[14px] text-gray-800">
-                  {entries.reduce((acc, entry) => entry.type === 'INVOICE' ? acc + entry.amount : acc, 0).toFixed(2)}
+                  {entries.reduce((acc, entry) => entry.type === 'INVOICE' ? acc + (entry.amount || 0) : acc, 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                 </span>
               </div>
               <div className="border-r border-gray-200 p-2 flex items-center justify-center">
                 <span className="font-bold text-[14px] text-gray-800">
-                  {entries.reduce((acc, entry) => acc + entry.paymentIn, 0).toFixed(2)}
+                  {entries.reduce((acc, entry) => acc + (entry.paymentIn || 0), 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                 </span>
               </div>
               <div className="border-r border-gray-200 p-2 flex items-center justify-center">
                 <span className="font-bold text-[14px] text-gray-800">
-                  {entries.reduce((acc, entry) => acc + entry.discount, 0).toFixed(2)}
+                  {entries.reduce((acc, entry) => acc + (entry.discount || 0), 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                 </span>
               </div>
               <div className="border-r border-gray-200 p-2 flex items-center justify-center">
                 <span className="font-bold text-[14px] text-gray-800">
-                  {selectedCustomer ? Math.abs(selectedCustomer.balance).toFixed(2) : "0.00"}
+                  {selectedCustomer ? Math.abs(selectedCustomer.balance).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) : "0.00"}
                 </span>
               </div>
               <div className="p-2 flex items-center justify-center">
@@ -457,6 +606,118 @@ export function CustomerLedger() {
         </div>
 
       </div>
+
+      {showUnpaidModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+          <div className="bg-white rounded-[4px] shadow-2xl w-full max-w-[800px] mx-4 overflow-hidden flex flex-col">
+            {/* Modal Header */}
+            <div className="bg-[#4F46E5] px-4 py-3 flex items-center justify-between">
+              <h3 className="text-white font-medium text-[16px]">Unpaid Bills</h3>
+              <button 
+                onClick={() => setShowUnpaidModal(false)} 
+                className="text-white hover:text-gray-200 transition-colors"
+              >
+                <X className="w-5 h-5 font-bold" strokeWidth={2.5} />
+              </button>
+            </div>
+            
+            {/* Modal Content */}
+            <div className="p-5 flex flex-col gap-4">
+              {/* Customer Title & Summary */}
+              <div className="flex flex-col gap-0.5">
+                <h2 className="text-[#333333] text-[20px] font-bold uppercase tracking-wide">
+                  {selectedCustomer?.name}
+                </h2>
+                <div className="flex items-center gap-2 text-[13px] text-gray-500 font-semibold uppercase mt-1">
+                  <span>Bills</span>
+                  <span className="text-[#333333] font-bold">{getUnpaidBills().length}</span>
+                  <span className="ml-4">Total Due</span>
+                  <span className="text-[#dc3545] font-bold">
+                    {getUnpaidBills().reduce((sum, bill) => sum + bill.balanceDue, 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+
+              {/* Table */}
+              <div className="border border-gray-200 rounded-[3px] overflow-hidden max-h-[350px] overflow-y-auto">
+                <table className="w-full text-left border-collapse text-[13px]">
+                  <thead className="bg-[#f8f9fa] sticky top-0 border-b border-gray-200">
+                    <tr className="text-gray-600 font-bold">
+                      <th className="py-2.5 px-3 border-r border-gray-200 text-center w-[50px]">#</th>
+                      <th className="py-2.5 px-3 border-r border-gray-200">DATE</th>
+                      <th className="py-2.5 px-3 border-r border-gray-200">INVOICE NO</th>
+                      <th className="py-2.5 px-3 border-r border-gray-200 text-right">BILL AMT</th>
+                      <th className="py-2.5 px-3 border-r border-gray-200 text-right">BALANCE DUE</th>
+                      <th className="py-2.5 px-3 text-center w-[120px]">STATUS</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {getUnpaidBills().length > 0 ? (
+                      getUnpaidBills().map((bill, index) => (
+                        <tr key={bill.id} className="border-b border-gray-200 hover:bg-gray-50">
+                          <td className="py-2.5 px-3 border-r border-gray-200 text-center text-gray-500 font-medium">
+                            {index + 1}
+                          </td>
+                          <td className="py-2.5 px-3 border-r border-gray-200 text-gray-700">
+                            {formatDateMMM(bill.date).replace(/-/g, ' ')}
+                          </td>
+                          <td className="py-2.5 px-3 border-r border-gray-200 font-semibold text-[#0056b3]">
+                            {bill.invoiceNo}
+                          </td>
+                          <td className="py-2.5 px-3 border-r border-gray-200 text-right font-medium text-gray-800">
+                            {bill.billAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="py-2.5 px-3 border-r border-gray-200 text-right font-bold text-gray-800">
+                            {bill.balanceDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            <span className={`px-2 py-0.5 rounded-[3px] text-[11px] font-bold inline-block shadow-sm ${
+                              bill.status === 'Partial' 
+                                ? 'bg-[#ffc107] text-gray-900' 
+                                : 'bg-[#6c757d] text-white'
+                            }`}>
+                              {bill.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan="6" className="py-8 text-center text-gray-500 bg-[#f8f9fa] font-medium">
+                          No unpaid bills found
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                  {getUnpaidBills().length > 0 && (
+                    <tfoot className="bg-[#e9ecef] font-bold text-gray-800 border-t border-gray-300">
+                      <tr>
+                        <td colSpan="4" className="py-2.5 px-3 text-right border-r border-gray-200">
+                          Total
+                        </td>
+                        <td className="py-2.5 px-3 text-right border-r border-gray-200 font-extrabold text-[#4F46E5]">
+                          {getUnpaidBills().reduce((sum, bill) => sum + bill.balanceDue, 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </td>
+                        <td></td>
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
+              </div>
+            </div>
+            
+            {/* Modal Footer */}
+            <div className="bg-[#f8f9fa] px-4 py-3 border-t border-gray-200 flex justify-end">
+              <button 
+                onClick={() => setShowUnpaidModal(false)} 
+                className="bg-[#4F46E5] hover:bg-[#4338ca] text-white px-5 py-1.5 rounded-[3px] text-[14px] font-medium transition-colors shadow-sm"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

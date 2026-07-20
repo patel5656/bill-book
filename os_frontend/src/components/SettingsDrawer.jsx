@@ -89,7 +89,6 @@ export function SettingsDrawer({ isOpen, onClose }) {
                <ToggleSetting label="Customer-wise Rate" checked={settings.customerWiseRate} onChange={() => toggleSetting('customerWiseRate')} />
                <ToggleSetting label="Default Cash Payment" checked={settings.defaultCashPayment} onChange={() => toggleSetting('defaultCashPayment')} />
                <ToggleSetting label="Show IMEI" checked={settings.showIMEI} onChange={() => toggleSetting('showIMEI')} />
-               <ToggleSetting label="Show MFG & EXP Date" checked={settings.showMfgExpDate} onChange={() => toggleSetting('showMfgExpDate')} />
             </div>
             
             {/* Select Inputs at bottom of dropdown */}
@@ -270,7 +269,6 @@ export function SettingsDrawer({ isOpen, onClose }) {
               <ToggleSetting label="Customer-wise Rate" checked={settings.customerWiseRate} onChange={() => toggleSetting('customerWiseRate')} />
               <ToggleSetting label="Default Cash Payment" checked={settings.defaultCashPayment} onChange={() => toggleSetting('defaultCashPayment')} />
               <ToggleSetting label="Show IMEI" checked={settings.showIMEI} onChange={() => toggleSetting('showIMEI')} />
-              <ToggleSetting label="Show MFG & EXP Date" checked={settings.showMfgExpDate} onChange={() => toggleSetting('showMfgExpDate')} />
             </div>
 
             {/* Select and Input Fields */}

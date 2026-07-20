@@ -419,6 +419,7 @@ export function PosBilling() {
   const totalTax = cart.reduce((acc, item) => acc + (item.total * (item.tax / 100)), 0);
   const discountAmount = (subtotal + totalTax) * (billDiscount / 100);
   const finalAmount = Math.max(0, subtotal + totalTax - discountAmount - redeemedPoints);
+  const netPayableUI = Math.max(0, subtotal + totalTax - redeemedPoints);
   const totalItems = cart.reduce((acc, item) => acc + item.qty, 0);
 
   return (
@@ -789,7 +790,7 @@ export function PosBilling() {
              )}
              <div className="flex items-center justify-between mb-4">
                <span className="text-[16px] font-bold text-gray-600 uppercase">Net Payable</span>
-               <span className="text-[32px] font-bold text-[#1A1C29]">₹{finalAmount.toFixed(2)}</span>
+               <span className="text-[32px] font-bold text-[#1A1C29]">₹{netPayableUI.toFixed(2)}</span>
              </div>
              
              <button 
