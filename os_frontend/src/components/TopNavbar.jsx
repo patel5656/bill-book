@@ -289,7 +289,11 @@ export function TopNavbar({ toggleSidebar, isOpen }) {
                   onClick={() => { setIsProfileOpen(false); navigate('/admin/registration'); }}
                   className="px-5 py-1.5 border border-green-600 text-green-600 rounded-sm text-[13px] font-medium hover:bg-green-50 transition-colors"
                 >Profile</button>
-                <button onClick={() => navigate('/login')} className="px-5 py-1.5 border border-[#dc3545] text-[#dc3545] rounded-sm text-[13px] font-medium hover:bg-red-50 transition-colors">Sign out</button>
+                <button onClick={() => {
+                  localStorage.removeItem('token');
+                  localStorage.removeItem('user');
+                  navigate('/login');
+                }} className="px-5 py-1.5 border border-[#dc3545] text-[#dc3545] rounded-sm text-[13px] font-medium hover:bg-red-50 transition-colors">Sign out</button>
               </div>
             </div>
           )}
@@ -297,7 +301,11 @@ export function TopNavbar({ toggleSidebar, isOpen }) {
 
         {/* Logout Button */}
         <button 
-          onClick={() => navigate('/login')}
+          onClick={() => {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            navigate('/login');
+          }}
           className="flex items-center gap-1 sm:gap-1.5 pl-1 sm:pl-2 border-l border-gray-200 text-red-500 hover:text-red-700 flex-shrink-0 focus:outline-none transition-colors"
           title="Logout"
         >

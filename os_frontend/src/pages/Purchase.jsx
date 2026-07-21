@@ -458,7 +458,13 @@ export function Purchase() {
                 </div>
                 
                 <div className="border border-gray-200 rounded-[4px] overflow-hidden shadow-sm">
-                  <div className="p-3 bg-white flex items-center justify-between border-b border-gray-200">
+                  <div 
+                    className="p-3 bg-white flex items-center justify-between border-b border-gray-200 cursor-pointer hover:bg-gray-50 transition-colors"
+                    onClick={() => {
+                      setCollectionModalOpen(false);
+                      navigate('/admin/cash_bank_summary');
+                    }}
+                  >
                     <div className="flex items-center gap-3">
                       <div className="w-7 h-7 rounded-full bg-[#4F46E5] text-white flex items-center justify-center font-bold text-[13px]">
                         1

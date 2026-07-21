@@ -388,6 +388,10 @@ export function Sidebar({ isOpen, onClose }) {
                   "bg-[#4F46E5] text-white shadow-sm shadow-indigo-500/20 hover:opacity-90"
                 )}
                 onClick={(e) => {
+                  if (item.name === 'Logout') {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                  }
                   if (item.hasSubmenu) {
                     toggleSubmenu(item.name, e);
                   } else if (onClose && window.innerWidth < 768) {

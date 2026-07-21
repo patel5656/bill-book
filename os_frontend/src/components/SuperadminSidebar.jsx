@@ -94,6 +94,10 @@ export function SuperadminSidebar({ isOpen, onClose }) {
                     : "text-gray-400 hover:text-white hover:bg-[#252733]"
                 )}
                 onClick={(e) => {
+                  if (item.name === 'Logout') {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                  }
                   if (item.path === '#') {
                     e.preventDefault();
                   } else if (onClose && window.innerWidth < 768) {

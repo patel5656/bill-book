@@ -54,7 +54,11 @@ export function SuperadminNavbar({ toggleSidebar, isOpen }) {
 
         {/* Logout Button */}
         <button 
-          onClick={() => navigate('/login')}
+          onClick={() => {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            navigate('/login');
+          }}
           className="flex items-center gap-1 sm:gap-1.5 pl-1 sm:pl-2 border-l border-gray-200 text-red-500 hover:text-red-700 flex-shrink-0 focus:outline-none transition-colors"
           title="Logout"
         >

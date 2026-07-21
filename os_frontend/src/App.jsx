@@ -98,6 +98,7 @@ import { LandingPage } from './pages/LandingPage';
 import { PublicBillPage } from './pages/PublicBillPage';
 import { ViewUser } from './pages/ViewUser';
 import { ProfilePage } from './pages/ProfilePage';
+import { ProtectedRoute } from './components/ProtectedRoute';
 
 import { SettingsProvider } from './context/SettingsContext';
 
@@ -123,7 +124,8 @@ function App() {
           
           {/* Superadmin Routes */}
           <Route path="/superadmin/*" element={
-            <SuperadminLayout>
+            <ProtectedRoute>
+              <SuperadminLayout>
               <Routes>
                 <Route path="/" element={<Navigate to="dashboard" />} />
                 <Route path="dashboard" element={<SuperadminDashboard />} />
@@ -134,11 +136,13 @@ function App() {
                 <Route path="*" element={<Navigate to="dashboard" />} />
               </Routes>
             </SuperadminLayout>
+            </ProtectedRoute>
           } />
 
           {/* Regular Tenant Routes */}
           <Route path="/*" element={
-            <DashboardLayout>
+            <ProtectedRoute>
+              <DashboardLayout>
               <Routes>
                 <Route path="/" element={<Navigate to="/login" />} />
             <Route path="/admin/registration" element={<FirmRegistration />} />
@@ -248,6 +252,7 @@ function App() {
                 <Route path="*" element={<Navigate to="/dashboard" />} />
               </Routes>
             </DashboardLayout>
+            </ProtectedRoute>
           } />
         </Routes>
       </Router>
