@@ -399,14 +399,11 @@ export function FirmRegistration() {
                         <div>
                             <label className="block text-[13px] font-bold text-gray-800 mb-1">Add WhatsApp Number</label>
                             <div className="relative">
-                                <select className="w-full min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5] text-gray-500 bg-white appearance-none">
-                                  <option value="">Hint - Better to use First Number as WhatsApp</option>
-                                </select>
-                                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
-                                  <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-                                    <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" />
-                                  </svg>
-                                </div>
+                                <input 
+                                  type="text" 
+                                  placeholder="Hint - Better to use First Number as WhatsApp"
+                                  className="w-full min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5] text-gray-700 bg-white"
+                                />
                             </div>
                         </div>
                     </div>
@@ -450,12 +447,6 @@ export function FirmRegistration() {
                                 <div className="flex-1 w-full">
                                     <label className="block text-[13px] font-bold text-gray-800 mb-1">LUT/Bond NO</label>
                                     <input type="text" className="w-full min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5]" />
-                                </div>
-                                <div className="w-full md:w-auto flex flex-col items-center justify-center">
-                                    <label className="block text-[11px] font-bold text-gray-500 mb-1 text-center w-full uppercase tracking-wider">Action</label>
-                                    <button className="bg-[#28a745] hover:bg-[#218838] text-white rounded-[3px] flex items-center justify-center w-8 h-[30px] transition-colors">
-                                        <span className="font-bold text-lg leading-none">+</span>
-                                    </button>
                                 </div>
                             </div>
                             
