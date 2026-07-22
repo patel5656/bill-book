@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   X, Plus, Package, Barcode as BarcodeIcon, Globe, Image as ImageIcon,
-  Settings, RefreshCw, Printer, Box, AlertTriangle, History
+  Settings, RefreshCw, Printer, Box, AlertTriangle, History, Edit
 } from 'lucide-react';
 import { SelectUnitsModal } from './SelectUnitsModal';
 
@@ -44,6 +44,40 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
   const [memorySize, setMemorySize] = useState('');
   const [colorVariant, setColorVariant] = useState('');
   const [designModel, setDesignModel] = useState('');
+
+  const [subItemsList, setSubItemsList] = useState([]);
+  const [isVariantModalOpen, setIsVariantModalOpen] = useState(false);
+  const [variantInput, setVariantInput] = useState({ size: '', color: '', qty: '', barcode: '', mrp: '', price: '' });
+  const [editingVariantIdx, setEditingVariantIdx] = useState(null);
+
+  const getAttributeOptions = (attrName) => {
+    const attr = selectedCategoryConfig?.attributes?.find(
+      a => a.name.toLowerCase() === attrName.toLowerCase()
+    );
+    if (!attr) return [];
+    if (Array.isArray(attr.options)) return attr.options;
+    if (typeof attr.options === 'string') {
+      try {
+        const parsed = JSON.parse(attr.options);
+        if (Array.isArray(parsed)) return parsed;
+      } catch (e) {}
+      return attr.options.split(',').map(o => o.trim()).filter(Boolean);
+    }
+    return [];
+  };
+
+  const handleBadgeClick = (field, option) => {
+    const currentVal = variantInput[field] || '';
+    const parts = currentVal.split(',').map(p => p.trim()).filter(Boolean);
+    let nextVal = '';
+    if (parts.includes(option)) {
+      nextVal = parts.filter(p => p !== option).join(', ');
+    } else {
+      parts.push(option);
+      nextVal = parts.join(', ');
+    }
+    setVariantInput(prev => ({ ...prev, [field]: nextVal }));
+  };
 
   // Dynamic Attribute States
   const [categoriesList, setCategoriesList] = useState([]);
@@ -168,10 +202,17 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
           const slabs = typeof editData.qtySlabs === 'string' ? JSON.parse(editData.qtySlabs) : editData.qtySlabs;
           setQtySlabs(Array.isArray(slabs) ? slabs : []);
         } catch (e) { setQtySlabs([]); }
+        try {
+          const sub = typeof editData.subItems === 'string' ? JSON.parse(editData.subItems) : editData.subItems;
+          setSubItemsList(Array.isArray(sub) ? sub : []);
+        } catch (e) { setSubItemsList([]); }
       } else {
         setName(''); setSku(''); setCategory(''); setBrand(''); setMrp(''); setPrice(''); setQty(''); setDescription(''); setBarcode(''); setIsActive(true); setDynamicValues({}); setEnableImei(false);
         setMemorySize(''); setColorVariant(''); setDesignModel('');
         setTax(''); setHsnCode(''); setPurchasePrice(''); setWholesalePrice(''); setCreditSalePrice(''); setBaseUnit(''); setPurchaseUnit(''); setSalesUnit(''); setLowStockAlert(''); setReorderLevel(''); setOpeningStockRate(''); setWarehouse(''); setEnableBatch(false); setEnableExpiry(false); setHasBom(false); setQtySlabs([]); setBomName(''); setIsMultiLevel(false); setBomRecipe([]); setTempRawMaterial(''); setTempQty(''); setSyncOnline(false); setOnlineProductName(''); setOnlineProductDesc(''); setOnlineSalePrice(''); setEcommerceCategory(''); setImagePreview(null);
+        setSubItemsList([]);
+        setVariantInput({ size: '', color: '', qty: '', barcode: '', mrp: '', price: '' });
+        setEditingVariantIdx(null);
         setSelectedBranchId(''); setSelectedLocationId(''); setLocation('');
       }
     }
@@ -335,6 +376,7 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
       memorySize: memorySize,
       colorVariant: colorVariant,
       designModel: designModel,
+      subItems: subItemsList,
 
       enableImei: enableImei,
       tax: tax,
@@ -768,6 +810,51 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
                   </div>
                 </div>
               </div>
+
+              {/* Product Variants section */}
+              <div className="flex items-center justify-between border-t border-gray-200 pt-4 mt-2">
+                <div>
+                  <h4 className="text-[14px] font-bold text-gray-800">Product Variants</h4>
+                  <p className="text-[11px] text-gray-500">Configure size, color, stock qty, barcode, and custom rates for each variant.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => { e.preventDefault(); setIsVariantModalOpen(true); }}
+                  className="bg-[#4F46E5] hover:bg-[#4338ca] text-white px-4 py-2 rounded-[3px] text-[13px] font-bold transition-colors shadow-sm flex items-center gap-1.5"
+                >
+                  <Settings className="w-4 h-4" />
+                  Manage Variants ({subItemsList.length})
+                </button>
+              </div>
+
+              {subItemsList.length > 0 && (
+                <div className="border border-gray-200 rounded-[3px] overflow-hidden text-[12px] bg-gray-50 mt-1 max-h-[160px] overflow-y-auto custom-scrollbar">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-gray-100 border-b border-gray-200 text-gray-700 font-bold sticky top-0">
+                        <th className="p-2">Size</th>
+                        <th className="p-2">Color</th>
+                        <th className="p-2">Qty (Number)</th>
+                        <th className="p-2">Barcode</th>
+                        <th className="p-2 text-right">MRP</th>
+                        <th className="p-2 text-right">Sale Rate</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {subItemsList.map((item, idx) => (
+                        <tr key={idx} className="border-b border-gray-100 last:border-0 bg-white hover:bg-gray-50">
+                          <td className="p-2 font-medium">{item.size || '-'}</td>
+                          <td className="p-2 font-medium">{item.color || '-'}</td>
+                          <td className="p-2">{item.qty || 0}</td>
+                          <td className="p-2 font-mono">{item.barcode || '-'}</td>
+                          <td className="p-2 text-right font-bold">₹{item.mrp || 0}</td>
+                          <td className="p-2 text-right font-bold text-green-700">₹{item.price || 0}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               {/* Special Quantity Wise Pricing */}
               <div className="bg-green-50 border border-green-200 p-4 rounded-[3px] mt-2">
@@ -1252,6 +1339,323 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
             setIsSelectUnitsModalOpen(false);
           }}
         />
+
+        {isVariantModalOpen && (
+          <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+            <div className="bg-white rounded-[3px] shadow-2xl w-full max-w-[650px] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+              {/* Modal Header */}
+              <div className="bg-[#4F46E5] px-4 py-2.5 flex items-center justify-between">
+                <h3 className="text-white text-[15px] font-medium flex items-center gap-2">
+                  <Settings className="w-4 h-4" />
+                  Configure Product Variants
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setIsVariantModalOpen(false)}
+                  className="text-white/80 hover:text-white"
+                >
+                  <X className="w-5 h-5" strokeWidth={2.5} />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="p-4 md:p-6 overflow-y-auto max-h-[60vh] flex flex-col gap-4">
+                {/* List of existing variants */}
+                <div>
+                  <h4 className="text-[13px] font-bold text-gray-700 mb-2">Current Variants ({subItemsList.length})</h4>
+                  {subItemsList.length === 0 ? (
+                    <p className="text-[12px] text-gray-500 italic bg-gray-50 border border-dashed border-gray-200 rounded-[3px] p-4 text-center">
+                      No variants added yet. Configure one using the form below.
+                    </p>
+                  ) : (
+                    <div className="border border-gray-200 rounded-[3px] overflow-hidden max-h-[180px] overflow-y-auto custom-scrollbar">
+                      <table className="w-full text-left border-collapse text-[12px]">
+                        <thead>
+                          <tr className="bg-gray-100 border-b border-gray-200 text-gray-700 font-bold sticky top-0">
+                            <th className="p-2">Size</th>
+                            <th className="p-2">Color</th>
+                            <th className="p-2">Qty</th>
+                            <th className="p-2">Barcode</th>
+                            <th className="p-2 text-right">MRP</th>
+                            <th className="p-2 text-right">Sale Rate</th>
+                            <th className="p-2 text-center">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {subItemsList.map((item, idx) => (
+                            <tr key={idx} className="border-b border-gray-100 hover:bg-gray-50 last:border-0">
+                              <td className="p-2 font-medium">{item.size || '-'}</td>
+                              <td className="p-2 font-medium">{item.color || '-'}</td>
+                              <td className="p-2">{item.qty || 0}</td>
+                              <td className="p-2 font-mono">{item.barcode || '-'}</td>
+                              <td className="p-2 text-right font-bold">₹{item.mrp || 0}</td>
+                              <td className="p-2 text-right font-bold text-green-700">₹{item.price || 0}</td>
+                              <td className="p-2 text-center">
+                                <div className="flex items-center justify-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setVariantInput({
+                                        size: item.size || '',
+                                        color: item.color || '',
+                                        qty: item.qty || '',
+                                        barcode: item.barcode || '',
+                                        mrp: item.mrp || '',
+                                        price: item.price || ''
+                                      });
+                                      setEditingVariantIdx(idx);
+                                    }}
+                                    className="text-blue-600 hover:bg-blue-50 p-1 rounded transition-colors"
+                                  >
+                                    <Edit className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSubItemsList(prev => prev.filter((_, i) => i !== idx));
+                                      if (editingVariantIdx === idx) {
+                                        setEditingVariantIdx(null);
+                                        setVariantInput({ size: '', color: '', qty: '', barcode: '', mrp: '', price: '' });
+                                      } else if (editingVariantIdx !== null && editingVariantIdx > idx) {
+                                        setEditingVariantIdx(editingVariantIdx - 1);
+                                      }
+                                    }}
+                                    className="text-red-500 hover:bg-red-50 p-1 rounded transition-colors"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                {/* Form to add/edit variant */}
+                <div className="bg-indigo-50/40 border border-indigo-100 rounded-[3px] p-4 flex flex-col gap-3">
+                  <h4 className="text-[13px] font-bold text-indigo-900">
+                    {editingVariantIdx !== null ? 'Edit Variant Details' : 'Add New Variant'}
+                  </h4>
+                  
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[11px] font-bold text-gray-700">Size</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. M, L, XL"
+                        value={variantInput.size}
+                        onChange={e => setVariantInput(prev => ({ ...prev, size: e.target.value }))}
+                        className="border border-gray-300 rounded-[3px] px-2.5 py-1.5 text-[12px] outline-none focus:border-[#4F46E5] bg-white font-medium text-gray-800"
+                      />
+                      {/* Render Size Options Badges */}
+                      {(() => {
+                        const opts = getAttributeOptions('size');
+                        if (opts.length === 0) return null;
+                        return (
+                          <div className="flex flex-wrap gap-1 mt-1 max-h-[60px] overflow-y-auto custom-scrollbar">
+                            {opts.map(opt => {
+                              const isSel = (variantInput.size || '')
+                                .split(',')
+                                .map(p => p.trim())
+                                .includes(opt);
+                              return (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  onClick={() => handleBadgeClick('size', opt)}
+                                  className={`px-2 py-0.5 text-[10px] font-bold rounded-[3px] border transition-all ${
+                                    isSel
+                                      ? 'bg-indigo-600 text-white border-indigo-600'
+                                      : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'
+                                  }`}
+                                >
+                                  {opt}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[11px] font-bold text-gray-700">Color</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Black"
+                        value={variantInput.color}
+                        onChange={e => setVariantInput(prev => ({ ...prev, color: e.target.value }))}
+                        className="border border-gray-300 rounded-[3px] px-2.5 py-1.5 text-[12px] outline-none focus:border-[#4F46E5] bg-white font-medium text-gray-800"
+                      />
+                      {/* Render Color Options Badges */}
+                      {(() => {
+                        const opts = getAttributeOptions('color');
+                        if (opts.length === 0) return null;
+                        return (
+                          <div className="flex flex-wrap gap-1 mt-1 max-h-[60px] overflow-y-auto custom-scrollbar">
+                            {opts.map(opt => {
+                              const isSel = (variantInput.color || '')
+                                .split(',')
+                                .map(p => p.trim())
+                                .includes(opt);
+                              return (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  onClick={() => handleBadgeClick('color', opt)}
+                                  className={`px-2 py-0.5 text-[10px] font-bold rounded-[3px] border transition-all ${
+                                    isSel
+                                      ? 'bg-indigo-600 text-white border-indigo-600'
+                                      : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'
+                                  }`}
+                                >
+                                  {opt}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[11px] font-bold text-gray-700">Number (Qty)</label>
+                      <input
+                        type="number"
+                        placeholder="0"
+                        value={variantInput.qty}
+                        onChange={e => setVariantInput(prev => ({ ...prev, qty: e.target.value }))}
+                        className="border border-gray-300 rounded-[3px] px-2.5 py-1.5 text-[12px] outline-none focus:border-[#4F46E5] bg-white font-medium text-gray-800"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[11px] font-bold text-gray-700">Barcode</label>
+                      <input
+                        type="text"
+                        placeholder="Scan or enter barcode"
+                        value={variantInput.barcode}
+                        onChange={e => setVariantInput(prev => ({ ...prev, barcode: e.target.value }))}
+                        className="border border-gray-300 rounded-[3px] px-2.5 py-1.5 text-[12px] outline-none focus:border-[#4F46E5] bg-white font-mono text-gray-800"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[11px] font-bold text-gray-700">MRP (₹)</label>
+                      <input
+                        type="number"
+                        placeholder="0.00"
+                        value={variantInput.mrp}
+                        onChange={e => setVariantInput(prev => ({ ...prev, mrp: e.target.value }))}
+                        className="border border-gray-300 rounded-[3px] px-2.5 py-1.5 text-[12px] outline-none focus:border-[#4F46E5] bg-white font-medium text-gray-800"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[11px] font-bold text-gray-700">Sale Rate (₹)</label>
+                      <input
+                        type="number"
+                        placeholder="0.00"
+                        value={variantInput.price}
+                        onChange={e => setVariantInput(prev => ({ ...prev, price: e.target.value }))}
+                        className="border border-gray-300 rounded-[3px] px-2.5 py-1.5 text-[12px] outline-none focus:border-[#4F46E5] bg-white font-medium text-gray-800"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end gap-2 mt-1">
+                    {editingVariantIdx !== null && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingVariantIdx(null);
+                          setVariantInput({ size: '', color: '', qty: '', barcode: '', mrp: '', price: '' });
+                        }}
+                        className="bg-gray-100 hover:bg-gray-200 text-gray-700 text-[12px] font-bold py-1 px-3 rounded-[3px] transition-colors"
+                      >
+                        Cancel
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const { size, color, qty, barcode, mrp, price } = variantInput;
+                        if (!size && !color) {
+                          return alert('Please enter at least Size or Color');
+                        }
+
+                        const sizes = size.split(',').map(s => s.trim()).filter(Boolean);
+                        const colors = color.split(',').map(c => c.trim()).filter(Boolean);
+
+                        const sizeList = sizes.length > 0 ? sizes : [''];
+                        const colorList = colors.length > 0 ? colors : [''];
+
+                        const qtyVal = parseInt(qty, 10) || 0;
+                        const mrpVal = parseFloat(mrp) || 0;
+                        const priceVal = parseFloat(price) || 0;
+
+                        const newVariants = [];
+                        let index = 0;
+                        for (const s of sizeList) {
+                          for (const c of colorList) {
+                            let barVal = barcode.trim();
+                            if (sizeList.length * colorList.length > 1) {
+                              if (barVal) {
+                                barVal = `${barVal}-${s}-${c}`;
+                              } else {
+                                barVal = `B${Date.now()}-${Math.floor(100 + Math.random() * 900)}-${index}`;
+                              }
+                            } else if (!barVal) {
+                              barVal = `B${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+                            }
+
+                            newVariants.push({
+                              size: s,
+                              color: c,
+                              qty: qtyVal,
+                              barcode: barVal,
+                              mrp: mrpVal,
+                              price: priceVal,
+                              name: `${s} ${c}`.trim()
+                            });
+                            index++;
+                          }
+                        }
+
+                        if (editingVariantIdx !== null) {
+                          setSubItemsList(prev => {
+                            const copy = [...prev];
+                            copy.splice(editingVariantIdx, 1, ...newVariants);
+                            return copy;
+                          });
+                          setEditingVariantIdx(null);
+                        } else {
+                          setSubItemsList(prev => [...prev, ...newVariants]);
+                        }
+                        setVariantInput({ size: '', color: '', qty: '', barcode: '', mrp: '', price: '' });
+                      }}
+                      className="bg-[#28a745] hover:bg-[#218838] text-white text-[12px] font-bold py-1.5 px-4 rounded-[3px] shadow-sm transition-colors"
+                    >
+                      {editingVariantIdx !== null ? 'Update Variant' : 'Add Variant'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="bg-[#f8f9fa] border-t border-gray-200 px-4 py-3 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsVariantModalOpen(false)}
+                  className="bg-[#4F46E5] hover:bg-[#4338ca] text-white px-5 py-1.5 rounded-[3px] text-[13px] font-bold transition-colors shadow-sm"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
       </div>
     </div>

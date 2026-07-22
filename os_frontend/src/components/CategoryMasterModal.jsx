@@ -9,6 +9,11 @@ export function CategoryMasterModal({ isOpen, onClose, editData }) {
   const [saleDiscount, setSaleDiscount] = useState('0');
   const fileInputRef = React.useRef(null);
 
+  const [attributes, setAttributes] = useState([]);
+  const [newAttrName, setNewAttrName] = useState('');
+  const [newAttrType, setNewAttrType] = useState('Text');
+  const [newAttrOptions, setNewAttrOptions] = useState('');
+
   useEffect(() => {
     if (isOpen) {
       if (editData) {
@@ -17,13 +22,18 @@ export function CategoryMasterModal({ isOpen, onClose, editData }) {
         setSaleDiscount(editData.saleDiscount?.toString() || '0');
         setIsActive(editData.isActive ?? true);
         setFileName('');
+        setAttributes(editData.attributes || []);
       } else {
         setCategoryName('');
         setPurchaseDiscount('0');
         setSaleDiscount('0');
         setIsActive(true);
         setFileName('');
+        setAttributes([]);
       }
+      setNewAttrName('');
+      setNewAttrType('Text');
+      setNewAttrOptions('');
     }
   }, [isOpen, editData]);
 
@@ -36,7 +46,8 @@ export function CategoryMasterModal({ isOpen, onClose, editData }) {
           name: categoryName, 
           purchaseDiscount: parseFloat(purchaseDiscount) || 0,
           saleDiscount: parseFloat(saleDiscount) || 0,
-          isActive
+          isActive,
+          attributes
         } 
       }));
     }
@@ -71,7 +82,7 @@ export function CategoryMasterModal({ isOpen, onClose, editData }) {
         </div>
 
         {/* Body */}
-        <div className="p-6 bg-white">
+        <div className="p-6 bg-white overflow-y-auto max-h-[60vh] custom-scrollbar">
           <div className="flex flex-col gap-4">
             
             <div className="flex flex-col gap-1">
@@ -137,6 +148,115 @@ export function CategoryMasterModal({ isOpen, onClose, editData }) {
                     <span className="text-[#007bff] text-[14px] font-bold">Browse..</span>
                   </>
                 )}
+              </div>
+            </div>
+
+            {/* Category Attributes section */}
+            <div className="border-t border-gray-200 pt-4 mt-2">
+              <h3 className="text-[14px] font-bold text-gray-800 mb-1">Category Attributes</h3>
+              <p className="text-[11px] text-gray-500 mb-3">Configure dynamic fields (e.g. RAM, Storage, Color, Size) for items in this category.</p>
+              
+              {/* List of existing attributes */}
+              {attributes.length === 0 ? (
+                <div className="text-[12px] text-gray-500 italic bg-gray-50 border border-dashed border-gray-200 rounded-[3px] p-3 text-center mb-3">
+                  No attributes defined. Items in this category will only have basic fields.
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2 max-h-[160px] overflow-y-auto custom-scrollbar border border-gray-200 rounded-[3px] p-2 bg-gray-50 mb-3">
+                  {attributes.map((attr, index) => (
+                    <div key={index} className="flex items-center justify-between bg-white border border-gray-100 rounded-[3px] px-3 py-1.5 shadow-sm text-[12px]">
+                      <div className="flex flex-col">
+                        <span className="font-bold text-gray-800">{attr.name}</span>
+                        <span className="text-[10px] text-gray-500">
+                          Type: {attr.type}
+                          {Array.isArray(attr.options) && attr.options.length > 0 && ` (${attr.options.join(', ')})`}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setAttributes(attributes.filter((_, i) => i !== index))}
+                        className="text-red-500 hover:text-red-700 hover:bg-red-50 p-1.5 rounded transition-colors"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Add New Attribute Form */}
+              <div className="bg-indigo-50/50 border border-indigo-100 rounded-[3px] p-3 flex flex-col gap-3">
+                <h4 className="text-[12px] font-bold text-indigo-900">Add New Attribute Field</h4>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-bold text-gray-700">Field Name</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Storage"
+                      value={newAttrName}
+                      onChange={(e) => setNewAttrName(e.target.value)}
+                      className="border border-gray-300 rounded-[3px] px-2.5 py-1 text-[12px] outline-none focus:border-[#4F46E5] bg-white font-medium"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-bold text-gray-700">Field Type</label>
+                    <select
+                      value={newAttrType}
+                      onChange={(e) => setNewAttrType(e.target.value)}
+                      className="border border-gray-300 rounded-[3px] px-2 py-1 text-[12px] outline-none focus:border-[#4F46E5] bg-white text-gray-700"
+                    >
+                      <option value="Text">Text</option>
+                      <option value="Number">Number</option>
+                      <option value="Dropdown">Dropdown</option>
+                      <option value="Multi Select">Multi Select</option>
+                    </select>
+                  </div>
+                </div>
+
+                {(newAttrType === 'Dropdown' || newAttrType === 'Multi Select') && (
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-bold text-gray-700">Options (comma-separated)</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 64GB, 128GB, 256GB"
+                      value={newAttrOptions}
+                      onChange={(e) => setNewAttrOptions(e.target.value)}
+                      className="border border-gray-300 rounded-[3px] px-2.5 py-1 text-[12px] outline-none focus:border-[#4F46E5] bg-white font-medium"
+                    />
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const name = newAttrName.trim();
+                    if (!name) return alert('Please enter attribute name');
+                    
+                    let opts = null;
+                    if (newAttrType === 'Dropdown' || newAttrType === 'Multi Select') {
+                      opts = newAttrOptions
+                        .split(',')
+                        .map(o => o.trim())
+                        .filter(Boolean);
+                      if (opts.length === 0) {
+                        return alert('Please enter options for Dropdown or Multi Select type');
+                      }
+                    }
+
+                    setAttributes([...attributes, {
+                      name,
+                      type: newAttrType,
+                      options: opts,
+                      isRequired: false,
+                      order: attributes.length + 1
+                    }]);
+                    setNewAttrName('');
+                    setNewAttrOptions('');
+                  }}
+                  className="bg-[#4F46E5] hover:bg-[#4338ca] text-white text-[12px] font-bold py-1 px-3 rounded-[3px] self-end mt-1 shadow-sm transition-colors"
+                >
+                  + Add Field
+                </button>
               </div>
             </div>
             
