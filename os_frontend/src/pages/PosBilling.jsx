@@ -416,18 +416,18 @@ export function PosBilling() {
 
   // Calculations
   const subtotal = cart.reduce((acc, item) => acc + item.total, 0);
-  const totalTax = cart.reduce((acc, item) => acc + (item.total * (item.tax / 100)), 0);
-  const discountAmount = (subtotal + totalTax) * (billDiscount / 100);
-  const finalAmount = Math.max(0, subtotal + totalTax - discountAmount - redeemedPoints);
-  const netPayableUI = Math.max(0, subtotal + totalTax - redeemedPoints);
+  const totalTax = cart.reduce((acc, item) => acc + (item.total * ((item.tax || 0) / 100)), 0);
+  const discountAmount = subtotal * (billDiscount / 100);
+  const finalAmount = Math.max(0, subtotal - discountAmount - redeemedPoints);
+  const netPayableUI = Math.max(0, subtotal - redeemedPoints);
   const totalItems = cart.reduce((acc, item) => acc + item.qty, 0);
 
   return (
-    <div className="bg-[#f4f6f9] min-h-[calc(100vh-45px)] flex flex-col relative">
+    <div className="bg-[#f4f6f9] h-[calc(100vh-45px)] flex flex-col relative overflow-hidden">
       <div className="bg-white m-3 mt-0 shadow-sm border border-gray-200 flex-1 flex flex-col md:flex-row overflow-hidden">
         
         {/* Left Side: Cart & Billing (70%) */}
-        <div className="flex-1 flex flex-col border-r border-gray-200">
+        <div className="flex-1 min-h-0 flex flex-col border-r border-gray-200">
           
           {/* Top Header */}
           <div className="bg-[#4F46E5] flex items-center justify-between px-3 py-2">
@@ -474,7 +474,7 @@ export function PosBilling() {
                   <Search className="w-5 h-5" />
                 </button>
                 {showProductSuggestions && productSuggestions.length > 0 && (
-                  <div className="absolute top-full left-0 w-full bg-white border border-gray-300 shadow-lg z-50 rounded-b-[4px] max-h-[250px] overflow-y-auto">
+                  <div className="absolute top-full left-0 w-full bg-white border border-gray-300 shadow-lg z-50 rounded-b-[4px] max-h-[250px] overflow-y-auto custom-scrollbar">
                     {productSuggestions.map(p => (
                       <div
                         key={p.id}
@@ -523,7 +523,7 @@ export function PosBilling() {
                 <span className="absolute right-2 top-1/2 -translate-y-1/2 text-green-500 text-[10px] font-bold">✓ Selected</span>
               )}
               {showSuggestions && customerSuggestions.length > 0 && (
-                <div className="absolute top-full left-0 w-full bg-white border border-gray-300 shadow-lg z-50 rounded-b-[4px] max-h-[200px] overflow-y-auto">
+                <div className="absolute top-full left-0 w-full bg-white border border-gray-300 shadow-lg z-50 rounded-b-[4px] max-h-[200px] overflow-y-auto custom-scrollbar">
                   {customerSuggestions.map(c => (
                     <div
                       key={c.id}
@@ -549,7 +549,8 @@ export function PosBilling() {
           </div>
 
           {/* Cart Table */}
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 min-h-0 relative">
+            <div className="absolute inset-0 overflow-y-scroll">
             <div className="bg-[#343a40] text-white grid grid-cols-[50px_1fr_80px_90px_70px_100px_90px_50px] text-center sticky top-0 z-10">
               <div className="py-2 text-[12px] font-bold">S.NO</div>
               <div className="py-2 text-[12px] font-bold text-left px-2">PRODUCT NAME</div>
@@ -630,11 +631,12 @@ export function PosBilling() {
                 ))}
               </div>
             )}
+            </div>
           </div>
 
           {/* Cart Footer / Totals */}
           <div className="bg-[#1A1C29] p-3 text-white">
-             <div className="grid grid-cols-4 gap-4">
+             <div className="grid grid-cols-3 gap-4">
                <div className="flex flex-col border-r border-gray-600 px-2">
                  <span className="text-[12px] text-gray-400 font-medium">TOTAL ITEMS</span>
                  <span className="text-[22px] font-bold text-[#ffc107]">{totalItems}</span>
@@ -642,10 +644,6 @@ export function PosBilling() {
                <div className="flex flex-col border-r border-gray-600 px-2">
                  <span className="text-[12px] text-gray-400 font-medium">SUBTOTAL</span>
                  <span className="text-[20px] font-bold">₹{subtotal.toFixed(2)}</span>
-               </div>
-               <div className="flex flex-col border-r border-gray-600 px-2">
-                 <span className="text-[12px] text-gray-400 font-medium">ESTIMATED TAX</span>
-                 <span className="text-[20px] font-bold text-red-400">+₹{totalTax.toFixed(2)}</span>
                </div>
                <div className="flex flex-col px-2">
                  <span className="text-[12px] text-gray-400 font-medium">DISCOUNT (%)</span>
@@ -662,7 +660,7 @@ export function PosBilling() {
         </div>
 
         {/* Right Side: Quick Products & Payment (30%) */}
-        <div className="w-full md:w-[350px] bg-white flex flex-col">
+        <div className="w-full md:w-[350px] min-h-0 bg-white flex flex-col">
           
           {/* Payment Modes */}
           <div className="p-4 border-b border-gray-200">
@@ -754,7 +752,8 @@ export function PosBilling() {
           </div>
 
           {/* Quick Items Grid (Touch Friendly) */}
-          <div className="flex-1 p-4 overflow-y-auto bg-gray-50">
+          <div className="flex-1 min-h-0 relative bg-gray-50">
+            <div className="absolute inset-0 p-4 overflow-y-scroll">
              <div className="flex items-center justify-between mb-3">
                <h3 className="text-[14px] font-bold text-gray-800 uppercase tracking-wide">Quick Items</h3>
                <span className="text-[11px] font-bold bg-gray-200 px-2 py-0.5 rounded-full">Touch Friendly</span>
@@ -772,6 +771,7 @@ export function PosBilling() {
                  </button>
                ))}
              </div>
+            </div>
           </div>
 
           {/* Grand Total & Checkout */}
