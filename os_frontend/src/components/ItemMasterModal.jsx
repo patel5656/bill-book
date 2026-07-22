@@ -50,6 +50,56 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
   const [variantInput, setVariantInput] = useState({ size: '', color: '', qty: '', barcode: '', mrp: '', price: '' });
   const [editingVariantIdx, setEditingVariantIdx] = useState(null);
 
+  const [isSizeDropdownOpen, setIsSizeDropdownOpen] = useState(false);
+  const [isColorDropdownOpen, setIsColorDropdownOpen] = useState(false);
+
+  const defaultSizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '5', '6', '7', '8', '9', '10', '11', '12'];
+  const defaultColors = [
+    { name: 'Black', hex: '#000000' },
+    { name: 'White', hex: '#FFFFFF' },
+    { name: 'Blue', hex: '#2563EB' },
+    { name: 'Red', hex: '#EF4444' },
+    { name: 'Green', hex: '#10B981' },
+    { name: 'Yellow', hex: '#FBBF24' },
+    { name: 'Brown', hex: '#78350F' },
+    { name: 'Silver', hex: '#D1D5DB' },
+    { name: 'Gold', hex: '#F59E0B' },
+    { name: 'Gray', hex: '#6B7280' },
+    { name: 'Pink', hex: '#EC4899' },
+    { name: 'Orange', hex: '#F97316' },
+    { name: 'Purple', hex: '#8B5CF6' }
+  ];
+
+  const getColorHex = (colorName) => {
+    const matched = defaultColors.find(c => c.name.toLowerCase() === colorName.toLowerCase());
+    if (matched) return matched.hex;
+    const standardColors = ['black','white','blue','red','green','yellow','brown','silver','gold','gray','pink','orange','purple'];
+    if (standardColors.includes(colorName.toLowerCase())) return colorName.toLowerCase();
+    return '#E2E8F0';
+  };
+
+  const getCombinedSizes = () => {
+    const catSizes = getAttributeOptions('size');
+    const merged = [...catSizes];
+    defaultSizes.forEach(ds => {
+      if (!merged.some(cs => cs.toLowerCase() === ds.toLowerCase())) {
+        merged.push(ds);
+      }
+    });
+    return merged;
+  };
+
+  const getCombinedColors = () => {
+    const catColors = getAttributeOptions('color');
+    const merged = catColors.map(c => ({ name: c, hex: getColorHex(c) }));
+    defaultColors.forEach(dc => {
+      if (!merged.some(mc => mc.name.toLowerCase() === dc.name.toLowerCase())) {
+        merged.push(dc);
+      }
+    });
+    return merged;
+  };
+
   const getAttributeOptions = (attrName) => {
     const attr = selectedCategoryConfig?.attributes?.find(
       a => a.name.toLowerCase() === attrName.toLowerCase()
@@ -552,131 +602,7 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
                 </div>
               </div>
 
-              {selectedCategoryConfig && selectedCategoryConfig.attributes && selectedCategoryConfig.attributes.length > 0 && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-b border-gray-100 pb-5">
-                  {selectedCategoryConfig.attributes.map(attr => {
-                    const isMulti = attr.type === 'Multi Select' || attr.type === 'Checkbox';
-                    const isDropdown = attr.type === 'Dropdown' || attr.type === 'Radio';
-
-                    return (
-                      <div key={attr.id} className="flex flex-col gap-1 w-full relative">
-                        <label className="text-[13px] font-bold text-gray-800">
-                          {attr.name} {attr.isRequired && <span className="text-red-500">*</span>}
-                        </label>
-
-                        {isMulti ? (
-                          <div className="relative">
-                            <div
-                              onClick={() => setActiveMultiSelectField(activeMultiSelectField === attr.id ? null : attr.id)}
-                              className="w-full border border-gray-300 rounded-[3px] px-2 py-1 min-h-[34px] flex flex-wrap gap-1 items-center bg-white cursor-pointer"
-                            >
-                              {(Array.isArray(dynamicValues[attr.id]) ? dynamicValues[attr.id] : []).map(val => (
-                                <span key={val} className="bg-indigo-100 text-indigo-800 text-[12px] font-semibold px-2 py-0.5 rounded-[3px] flex items-center gap-1">
-                                  {val}
-                                  <X
-                                    className="w-3 h-3 cursor-pointer hover:text-indigo-900"
-                                    onClick={(e) => { e.stopPropagation(); handleDynamicChange(attr.id, val, true); }}
-                                  />
-                                </span>
-                              ))}
-                              <input
-                                type="text"
-                                placeholder={(Array.isArray(dynamicValues[attr.id]) ? dynamicValues[attr.id] : []).length === 0 ? `e.g. Select ${attr.name}` : 'Add custom...'}
-                                value={customInputs[attr.id] || ''}
-                                onChange={(e) => setCustomInputs(prev => ({ ...prev, [attr.id]: e.target.value }))}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    const val = (customInputs[attr.id] || '').trim();
-                                    if (val) {
-                                      const currentVals = Array.isArray(dynamicValues[attr.id]) ? dynamicValues[attr.id] : [];
-                                      if (!currentVals.includes(val)) {
-                                        handleDynamicChange(attr.id, val, true);
-                                      }
-                                      setCustomInputs(prev => ({ ...prev, [attr.id]: '' }));
-                                    }
-                                  }
-                                }}
-                                className="outline-none text-[13px] border-none flex-1 min-w-[80px]"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setActiveMultiSelectField(attr.id);
-                                }}
-                              />
-                            </div>
-
-                            {activeMultiSelectField === attr.id && (
-                              <div className="absolute top-[100%] left-0 w-full mt-1 bg-white border border-gray-200 rounded-[3px] shadow-lg z-50 max-h-[200px] overflow-y-auto">
-                                {(customInputs[attr.id] || '').trim() && !(Array.isArray(attr.options) && attr.options.some(o => (typeof o === 'object' ? o.value : o).toLowerCase() === (customInputs[attr.id] || '').trim().toLowerCase())) && (
-                                  <div
-                                    className="flex items-center gap-2 px-3 py-2 hover:bg-indigo-50 cursor-pointer font-bold text-[#4F46E5] text-[13px] border-b border-gray-100"
-                                    onClick={() => {
-                                      const val = (customInputs[attr.id] || '').trim();
-                                      const currentVals = Array.isArray(dynamicValues[attr.id]) ? dynamicValues[attr.id] : [];
-                                      if (val && !currentVals.includes(val)) {
-                                        handleDynamicChange(attr.id, val, true);
-                                      }
-                                      setCustomInputs(prev => ({ ...prev, [attr.id]: '' }));
-                                    }}
-                                  >
-                                    <span>+ Add "{ (customInputs[attr.id] || '').trim() }"</span>
-                                  </div>
-                                )}
-                                {Array.isArray(attr.options) && attr.options
-                                  .filter(opt => {
-                                    const search = (customInputs[attr.id] || '').trim().toLowerCase();
-                                    if (!search) return true;
-                                    const label = (typeof opt === 'object' ? opt.label || opt.value : opt).toString().toLowerCase();
-                                    return label.includes(search);
-                                  })
-                                  .map(opt => {
-                                    const optValue = typeof opt === 'object' ? opt.value : opt;
-                                    const optLabel = typeof opt === 'object' ? opt.label || opt.value : opt;
-                                    const isSelected = (Array.isArray(dynamicValues[attr.id]) ? dynamicValues[attr.id] : []).includes(optValue);
-                                    return (
-                                      <div
-                                        key={optValue}
-                                        className="flex items-center gap-2 px-3 py-2 hover:bg-gray-50 cursor-pointer"
-                                        onClick={() => handleDynamicChange(attr.id, optValue, true)}
-                                      >
-                                        <input type="checkbox" checked={isSelected} readOnly className="accent-[#4F46E5] w-3 h-3" />
-                                        <span className="text-[13px] text-gray-700">{optLabel}</span>
-                                      </div>
-                                    );
-                                  })}
-                              </div>
-                            )}
-                          </div>
-                        ) : isDropdown ? (
-                          <select
-                            value={dynamicValues[attr.id] || ''}
-                            onChange={(e) => handleDynamicChange(attr.id, e.target.value, false)}
-                            className="w-full border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] outline-none focus:border-[#4F46E5] text-gray-800 bg-white"
-                          >
-                            <option value="">Select {attr.name}</option>
-                            {Array.isArray(attr.options) && attr.options.map(opt => {
-                              const optValue = typeof opt === 'object' ? opt.value : opt;
-                              const optLabel = typeof opt === 'object' ? opt.label || opt.value : opt;
-                              return (
-                                <option key={optValue} value={optValue}>{optLabel}</option>
-                              );
-                            })}
-                          </select>
-                        ) : (
-                          <input
-                            type={attr.type === 'Number' ? 'number' : 'text'}
-                            value={dynamicValues[attr.id] || ''}
-                            onChange={(e) => handleDynamicChange(attr.id, e.target.value, false)}
-                            placeholder={`e.g. Enter ${attr.name}`}
-                            className="w-full border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] outline-none focus:border-[#4F46E5] text-gray-800 bg-white"
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              {/* Dynamic Category Attributes completely disabled per request */}
 
               {/* Advanced Unit System & Stock Details Row */}
               <div className={`grid grid-cols-1 ${showInventoryStock ? 'md:grid-cols-2' : ''} gap-4 mt-2`}>
@@ -1443,81 +1369,103 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
                   <div className="grid grid-cols-3 gap-3">
                     <div className="flex flex-col gap-1">
                       <label className="text-[11px] font-bold text-gray-700">Size</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. M, L, XL"
-                        value={variantInput.size}
-                        onChange={e => setVariantInput(prev => ({ ...prev, size: e.target.value }))}
-                        className="border border-gray-300 rounded-[3px] px-2.5 py-1.5 text-[12px] outline-none focus:border-[#4F46E5] bg-white font-medium text-gray-800"
-                      />
-                      {/* Render Size Options Badges */}
-                      {(() => {
-                        const opts = getAttributeOptions('size');
-                        if (opts.length === 0) return null;
-                        return (
-                          <div className="flex flex-wrap gap-1 mt-1 max-h-[60px] overflow-y-auto custom-scrollbar">
-                            {opts.map(opt => {
-                              const isSel = (variantInput.size || '')
-                                .split(',')
-                                .map(p => p.trim())
-                                .includes(opt);
-                              return (
-                                <button
-                                  key={opt}
-                                  type="button"
-                                  onClick={() => handleBadgeClick('size', opt)}
-                                  className={`px-2 py-0.5 text-[10px] font-bold rounded-[3px] border transition-all ${
-                                    isSel
-                                      ? 'bg-indigo-600 text-white border-indigo-600'
-                                      : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'
-                                  }`}
-                                >
-                                  {opt}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        );
-                      })()}
+                      <div className="relative">
+                        <div className="relative flex items-center">
+                          <input
+                            type="text"
+                            placeholder="Select or type sizes (e.g. M, L)"
+                            value={variantInput.size}
+                            onChange={e => setVariantInput(prev => ({ ...prev, size: e.target.value }))}
+                            onClick={() => {
+                              setIsSizeDropdownOpen(true);
+                              setIsColorDropdownOpen(false);
+                            }}
+                            className="w-full border border-gray-300 rounded-[3px] pl-2.5 pr-6 py-1.5 text-[12px] outline-none focus:border-[#4F46E5] bg-white font-medium text-gray-800"
+                          />
+                          <span className="absolute right-2 text-[10px] text-gray-400 pointer-events-none">▼</span>
+                        </div>
+
+                        {isSizeDropdownOpen && (
+                          <>
+                            <div className="fixed inset-0 z-10" onClick={() => setIsSizeDropdownOpen(false)} />
+                            <div className="absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-[3px] shadow-lg z-20 max-h-[160px] overflow-y-auto custom-scrollbar p-1.5 flex flex-col gap-1">
+                              {getCombinedSizes().map(opt => {
+                                const selectedParts = (variantInput.size || '')
+                                  .split(',')
+                                  .map(p => p.trim())
+                                  .filter(Boolean);
+                                const isSel = selectedParts.includes(opt);
+                                return (
+                                  <label
+                                    key={opt}
+                                    className="flex items-center gap-2 px-2 py-1 hover:bg-gray-50 rounded cursor-pointer text-[12px] font-medium text-gray-700"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={isSel}
+                                      onChange={() => handleBadgeClick('size', opt)}
+                                      className="accent-[#4F46E5] w-3.5 h-3.5"
+                                    />
+                                    <span>{opt}</span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
                     <div className="flex flex-col gap-1">
                       <label className="text-[11px] font-bold text-gray-700">Color</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Black"
-                        value={variantInput.color}
-                        onChange={e => setVariantInput(prev => ({ ...prev, color: e.target.value }))}
-                        className="border border-gray-300 rounded-[3px] px-2.5 py-1.5 text-[12px] outline-none focus:border-[#4F46E5] bg-white font-medium text-gray-800"
-                      />
-                      {/* Render Color Options Badges */}
-                      {(() => {
-                        const opts = getAttributeOptions('color');
-                        if (opts.length === 0) return null;
-                        return (
-                          <div className="flex flex-wrap gap-1 mt-1 max-h-[60px] overflow-y-auto custom-scrollbar">
-                            {opts.map(opt => {
-                              const isSel = (variantInput.color || '')
-                                .split(',')
-                                .map(p => p.trim())
-                                .includes(opt);
-                              return (
-                                <button
-                                  key={opt}
-                                  type="button"
-                                  onClick={() => handleBadgeClick('color', opt)}
-                                  className={`px-2 py-0.5 text-[10px] font-bold rounded-[3px] border transition-all ${
-                                    isSel
-                                      ? 'bg-indigo-600 text-white border-indigo-600'
-                                      : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'
-                                  }`}
-                                >
-                                  {opt}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        );
-                      })()}
+                      <div className="relative">
+                        <div className="relative flex items-center">
+                          <input
+                            type="text"
+                            placeholder="Select or type colors (e.g. Red, Blue)"
+                            value={variantInput.color}
+                            onChange={e => setVariantInput(prev => ({ ...prev, color: e.target.value }))}
+                            onClick={() => {
+                              setIsColorDropdownOpen(true);
+                              setIsSizeDropdownOpen(false);
+                            }}
+                            className="w-full border border-gray-300 rounded-[3px] pl-2.5 pr-6 py-1.5 text-[12px] outline-none focus:border-[#4F46E5] bg-white font-medium text-gray-800"
+                          />
+                          <span className="absolute right-2 text-[10px] text-gray-400 pointer-events-none">▼</span>
+                        </div>
+
+                        {isColorDropdownOpen && (
+                          <>
+                            <div className="fixed inset-0 z-10" onClick={() => setIsColorDropdownOpen(false)} />
+                            <div className="absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-[3px] shadow-lg z-20 max-h-[160px] overflow-y-auto custom-scrollbar p-1.5 flex flex-col gap-1">
+                              {getCombinedColors().map(opt => {
+                                const selectedParts = (variantInput.color || '')
+                                  .split(',')
+                                  .map(p => p.trim())
+                                  .filter(Boolean);
+                                const isSel = selectedParts.includes(opt.name);
+                                return (
+                                  <label
+                                    key={opt.name}
+                                    className="flex items-center gap-2 px-2 py-1 hover:bg-gray-50 rounded cursor-pointer text-[12px] font-medium text-gray-700"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={isSel}
+                                      onChange={() => handleBadgeClick('color', opt.name)}
+                                      className="accent-[#4F46E5] w-3.5 h-3.5"
+                                    />
+                                    <span
+                                      className="w-3.5 h-3.5 rounded-full border border-gray-300 inline-block"
+                                      style={{ backgroundColor: opt.hex }}
+                                    />
+                                    <span>{opt.name}</span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
                     <div className="flex flex-col gap-1">
                       <label className="text-[11px] font-bold text-gray-700">Number (Qty)</label>
