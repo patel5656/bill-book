@@ -11,6 +11,7 @@ const shortcuts = [
   { key: 'Ctrl + Shift + C', label: 'Customer ledger' },
   { key: 'Ctrl + Shift + M', label: 'Company ledger' },
   { key: 'Alt + C', label: 'Complaint Details' },
+  { key: 'Ctrl + M', label: 'Item Master' },
 ];
 
 export function FooterShortcuts({ isOpen }) {

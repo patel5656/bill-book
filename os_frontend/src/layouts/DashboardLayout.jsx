@@ -18,6 +18,7 @@ import {
   LogOut,
   ChevronLeft
 } from 'lucide-react';
+import { useGlobalShortcuts } from '../hooks/useGlobalShortcuts';
 
 const miniMenuItems = [
   { icon: LayoutDashboard, path: '/dashboard',    label: 'Dashboard' },
@@ -40,6 +41,8 @@ export function DashboardLayout({ children }) {
   const location = useLocation();
   const navigate = useNavigate();
   const hoverTimerRef = useRef(null);
+
+  useGlobalShortcuts();
 
   // Close sidebar on route change on mobile
   useEffect(() => {
