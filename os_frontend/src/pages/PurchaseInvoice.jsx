@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   X, Search, Calendar, DownloadCloud, RefreshCw, PlusSquare,
-  Edit, Check, Printer, ChevronDown, PlusCircle, Grip, Trash2, Image, Settings, PauseCircle
+  Edit, Check, Printer, ChevronDown, PlusCircle, Grip, Trash2, Image, Settings, PauseCircle, Filter
 } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
 import apiClient from '../api/apiClient';
@@ -149,6 +149,14 @@ export function PurchaseInvoice() {
   });
 
   const [rows, setRows] = useState([createEmptyRow()]);
+  const [productSearchMode, setProductSearchMode] = useState('Product Name');
+  
+  const searchModes = ['Product Name', 'Product Code', 'Barcode', 'Batch No'];
+  const handleToggleSearchMode = () => {
+    const currentIndex = searchModes.indexOf(productSearchMode);
+    const nextIndex = (currentIndex + 1) % searchModes.length;
+    setProductSearchMode(searchModes[nextIndex]);
+  };
 
   const handleProductSelect = (index, productId) => {
     if (!productId) return;
@@ -173,11 +181,11 @@ export function PurchaseInvoice() {
         mrp: product.mrp || 0,
         price: product.price || 0,
         taxRate: product.tax || 0,
-        brandName: product.brand || '',
         hsn: product.hsnCode || '',
         unit: product.purchaseUnit || product.baseUnit || '',
         primaryOpeningQty: product.stock || 0,
-        secOpeningQty: product.secOpeningQty || 0
+        secOpeningQty: product.secOpeningQty || 0,
+        brandName: ""
       };
       setRows(newRows);
     }
@@ -186,6 +194,18 @@ export function PurchaseInvoice() {
   const updateRow = (index, field, value) => {
     const newRows = [...rows];
     newRows[index][field] = value;
+    
+    if (field === 'brandName') {
+      newRows[index].productId = "";
+      newRows[index].mrp = 0;
+      newRows[index].price = 0;
+      newRows[index].taxRate = 0;
+      newRows[index].hsn = "";
+      newRows[index].unit = "";
+      newRows[index].primaryOpeningQty = 0;
+      newRows[index].secOpeningQty = 0;
+    }
+    
     setRows(newRows);
   };
 
@@ -265,7 +285,7 @@ export function PurchaseInvoice() {
 
   const allColumnIds = [
     'sno', 'productCode', 'brand', 'product', 'batch', 'unit', 'primaryOpeningQty', 'secOpeningQty', 
-    'hsn', 'gst', 'qty', 'freeQty', 'mrp', 'purchasePrice',
+    'hsn', 'gst', 'freeQty', 'mrp', 'purchasePrice',
     'salePrice', 'wsPrice', 'price', 'disc1', 'disc2', 'imei', 'amount', 'action'
   ];
 
@@ -273,7 +293,7 @@ export function PurchaseInvoice() {
   const colVisible = {
     sno: true, productCode: settings.showProductCode, brand: settings.showCompany, product: true,
     batch: true, unit: settings.showUnit, primaryOpeningQty: settings.primaryOpeningQty, secOpeningQty: settings.secOpeningQty,
-    hsn: settings.showHSN, gst: settings.showGST, qty: settings.showQty !== false, freeQty: true,
+    hsn: settings.showHSN, gst: settings.showGST, freeQty: settings.showFreeQty,
     mrp: settings.showMRP,
     purchasePrice: settings.showPurchasePrice, salePrice: false,
     wsPrice: false, price: true,
@@ -284,7 +304,7 @@ export function PurchaseInvoice() {
   const colWidths = {
     sno: '40px', productCode: '90px', brand: '130px', product: 'minmax(200px, 1fr)', batch: '90px', unit: '70px',
     primaryOpeningQty: '100px', secOpeningQty: '100px',
-    hsn: '80px', gst: '80px', qty: '80px', freeQty: '80px',
+    hsn: '80px', gst: '80px', freeQty: '80px',
     mrp: '80px', purchasePrice: '90px', salePrice: '90px', wsPrice: '90px',
     price: '100px', disc1: '110px', disc2: '110px', imei: '120px', amount: '100px', action: '80px'
   };
@@ -305,7 +325,7 @@ export function PurchaseInvoice() {
     return sum;
   }, 0);
   const handleSave = async () => {
-    if (!selectedSupplierId && !supplierInput.trim()) {
+    if (paymentMode !== 'Cash' && !selectedSupplierId && !supplierInput.trim()) {
       alert("Please select or enter a company/supplier.");
       return;
     }
@@ -374,7 +394,7 @@ export function PurchaseInvoice() {
   };
 
   const handleHoldInvoice = async (note) => {
-    if (!selectedSupplierId && !supplierInput.trim()) {
+    if (paymentMode !== 'Cash' && !selectedSupplierId && !supplierInput.trim()) {
       alert("Please select or enter a company/supplier before holding.");
       return;
     }
@@ -495,7 +515,7 @@ export function PurchaseInvoice() {
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <label className="text-[13px] font-bold text-gray-800">Company Name</label>
+                <label className="text-[13px] font-bold text-gray-800">Company Name {paymentMode === 'Cash' && <span className="text-gray-500 font-normal">(Optional)</span>}</label>
                 {holdSuccessMsg && (
                   <div className="flex items-center gap-1 bg-green-50 text-green-700 px-2 py-0.5 rounded-[3px] border border-green-200">
                     <span className="text-[12px] font-bold">{holdSuccessMsg}</span>
@@ -609,15 +629,25 @@ export function PurchaseInvoice() {
               <div className="border-r border-gray-600 py-2 text-[12px] font-bold leading-tight flex flex-col justify-center hover:bg-gray-700 transition-colors">S.NO.</div>
               {settings.showProductCode && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">P.CODE</div>}
               {settings.showCompany && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">BRAND NAME</div>}
-              <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors min-w-0">PRODUCT NAME</div>
+              <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center min-w-0 relative">
+                <div className="flex items-center justify-center gap-2 w-full px-1">
+                  <span className="truncate">PRODUCT NAME</span>
+                  <div 
+                    onClick={handleToggleSearchMode}
+                    className="bg-[#007bff] hover:bg-[#0069d9] text-white px-1.5 py-0.5 rounded-[3px] flex items-center gap-1 text-[10px] font-bold transition-colors cursor-pointer shadow-sm flex-shrink-0 select-none"
+                    title="Click to change search mode"
+                  >
+                     <Filter className="w-3 h-3" /> {productSearchMode}
+                  </div>
+                </div>
+              </div>
               <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">BATCH NO</div>
               {settings.showUnit && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">UNIT</div>}
               {settings.primaryOpeningQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight"><span>PRIMARY</span><span>OP. QTY</span></div>}
               {settings.secOpeningQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight"><span>SEC</span><span>OP. QTY</span></div>}
               {settings.showHSN && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center text-teal-300 hover:bg-gray-700 transition-colors">HSN</div>}
               {settings.showGST && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center text-teal-300 hover:bg-gray-700 transition-colors">GST %</div>}
-              {settings.showQty !== false && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center hover:bg-gray-700 transition-colors">QTY</div>}
-              <div className="border-r border-gray-600 py-2 text-[12px] font-bold text-[#ffc107] flex items-center justify-center hover:bg-gray-700 transition-colors">FREE</div>
+              {settings.showFreeQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold text-[#ffc107] flex items-center justify-center hover:bg-gray-700 transition-colors">FREE</div>}
               {settings.showMRP && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">MRP</div>}
               {settings.showPurchasePrice && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">PUR. P.</div>}
               <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center leading-tight hover:bg-gray-700 transition-colors">
@@ -644,6 +674,11 @@ export function PurchaseInvoice() {
                 <option key={i} value={u} />
               ))}
             </datalist>
+            <datalist id="brand-options-purchase">
+              {[...new Set(products.map(p => p.brand).filter(Boolean))].map((brand, i) => (
+                <option key={i} value={brand} />
+              ))}
+            </datalist>
             <datalist id="disc-options">
               <option value="5" />
               <option value="12" />
@@ -661,17 +696,14 @@ export function PurchaseInvoice() {
                 )}
                 {settings.showCompany && (
                   <div className="border-r border-gray-200 p-1 flex relative">
-                    <input type="text" value={row.brandName || ''} onChange={(e) => updateRow(idx, 'brandName', e.target.value)} placeholder="Enter Brand Name" className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none pr-4" />
-                    <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
-                       <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-                    </div>
+                    <input list="brand-options-purchase" type="text" value={row.brandName || ''} onChange={(e) => updateRow(idx, 'brandName', e.target.value)} placeholder="Enter Brand Name" className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none" />
                   </div>
                 )}
                 <div className="border-r border-gray-200 p-1 flex relative min-w-0">
 
                   <div className="flex-1 min-w-0">
                     <ProductSelectDropdown 
-                      products={products}
+                      products={row.brandName ? products.filter(p => p.brand === row.brandName) : products}
                       value={row.productId}
                       onChange={(val) => handleProductSelect(idx, val)}
                       onEdit={(product) => {
@@ -680,6 +712,7 @@ export function PurchaseInvoice() {
                       }}
                       onDelete={(productId) => handleDeleteProduct(productId)}
                       showPurchasePrice={settings.showPurchasePrice}
+                      searchMode={productSearchMode}
                     />
                   </div>
                 </div>
@@ -719,43 +752,13 @@ export function PurchaseInvoice() {
 
                 {settings.showUnit && (
                   <div className="border-r border-gray-200 p-1 flex items-center justify-center relative">
-                    <div className="relative w-full h-full">
-                      <input 
-                        type="text" 
-                        value={row.unit || ''} 
-                        onChange={(e) => updateRow(idx, 'unit', e.target.value)} 
-                        onFocus={() => setActiveUnitDropdownRow(idx)}
-                        onBlur={() => setTimeout(() => setActiveUnitDropdownRow(null), 200)}
-                        placeholder="Unit"
-                        className="w-full h-full border border-gray-200 rounded-[3px] px-1 pr-5 text-[12px] outline-none text-center bg-white"
-                      />
-                      <div 
-                        className="absolute right-1 top-1/2 -translate-y-1/2 cursor-pointer text-gray-400"
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          setActiveUnitDropdownRow(idx === activeUnitDropdownRow ? null : idx);
-                        }}
-                      >
-                        <ChevronDown size={14} />
-                      </div>
-                      {activeUnitDropdownRow === idx && (
-                        <div className="absolute top-full left-0 w-full min-w-[80px] bg-white border border-gray-300 shadow-md z-[60] max-h-[150px] overflow-y-auto">
-                          {units.map((u, i) => (
-                            <div 
-                              key={i} 
-                              className="px-2 py-1 text-[12px] hover:bg-blue-50 cursor-pointer text-center"
-                              onMouseDown={(e) => {
-                                 e.preventDefault();
-                                 updateRow(idx, 'unit', u);
-                                 setActiveUnitDropdownRow(null);
-                              }}
-                            >
-                              {u}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                    <input 
+                      type="text" 
+                      value={row.unit || ''} 
+                      onChange={(e) => updateRow(idx, 'unit', e.target.value)} 
+                      placeholder="Unit"
+                      className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center bg-white"
+                    />
                   </div>
                 )}
                 {settings.primaryOpeningQty && (
@@ -789,14 +792,11 @@ export function PurchaseInvoice() {
                   </div>
                 )}
 
-                {settings.showQty !== false && (
+                {settings.showFreeQty && (
                   <div className="border-r border-gray-200 p-1">
-                     <input type="number" value={row.qty} onChange={(e) => updateRow(idx, 'qty', Number(e.target.value))} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" />
+                     <input type="number" value={row.freeQty} onChange={(e) => updateRow(idx, 'freeQty', Number(e.target.value))} className="w-full h-full border border-yellow-300 bg-yellow-50 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold text-yellow-800" />
                   </div>
                 )}
-                <div className="border-r border-gray-200 p-1">
-                   <input type="number" value={row.freeQty} onChange={(e) => updateRow(idx, 'freeQty', Number(e.target.value))} className="w-full h-full border border-yellow-300 bg-yellow-50 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold text-yellow-800" />
-                </div>
                 {settings.showMRP && (
                   <div className="border-r border-gray-200 p-1 flex flex-col justify-center bg-gray-50 text-[13px] font-bold text-gray-500">
                     <input type="number" value={row.mrp} onChange={(e) => updateRow(idx, 'mrp', Number(e.target.value))} className="w-full h-full border-none bg-transparent px-1 text-[12px] outline-none text-right font-bold text-gray-600" />

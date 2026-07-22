@@ -120,7 +120,7 @@ export function PrintSetting() {
            const settings = res.data.data;
            if (settings.printSettings) {
               setAllPrintSettings(settings.printSettings);
-              const currentTypeSettings = settings.printSettings[transactionType];
+              const currentTypeSettings = settings.printSettings[transactionType2];
               if (currentTypeSettings) {
                 if (currentTypeSettings.pageSize) setPageSize(currentTypeSettings.pageSize);
                 if (currentTypeSettings.pdfFormat) setPdfFormat(currentTypeSettings.pdfFormat);
@@ -453,7 +453,7 @@ export function PrintSetting() {
         <div className="flex-1 bg-[#fbfbfe] overflow-auto p-8 flex border-l-4 border-[#4F46E5]/10">
           
 
-          {pdfFormat !== 'Thermal Print' ? (
+          {(transactionType === 'Glass Template' || pdfFormat !== 'Thermal Print') ? (
              <div 
                ref={previewRef}
                className="bg-[#ffffff] shadow-sm shrink-0 text-[#000000] border border-black m-auto text-[11px]"
@@ -704,13 +704,15 @@ export function PrintSetting() {
 
                {/* 8. Bottom Footer */}
                <div className="w-full flex flex-1">
-                 <div className="flex-[1.8] border-r border-black p-2 flex flex-col gap-1 justify-start">
-                   <div className="flex"><span className="w-24">Bank:</span> <span>{previewInvoice?.bankName || ''}</span></div>
-                   <div className="flex"><span className="w-24">IFSC Code:</span> <span>{previewInvoice?.bankIfsc || ''}</span></div>
-                   <div className="flex"><span className="w-24">A/C Number:</span> <span>{previewInvoice?.bankAccountNo || ''}</span></div>
-                   <div className="flex"><span className="w-24">Bank Branch:</span> <span>{previewInvoice?.bankBranch || ''}</span></div>
-                   <div className="flex"><span className="w-24">A/C Name:</span> <span>{previewInvoice?.bankAccountName || ''}</span></div>
-                   <div className="flex"><span className="w-24">UPI ID:</span> <span>{previewInvoice?.upiId || ''}</span></div>
+                 <div className="flex-[1.8] flex flex-col justify-start">
+                   <div className="p-2 border-r border-black flex flex-col gap-1 w-full">
+                     <div className="flex"><span className="w-24">Bank:</span> <span>{previewInvoice?.bankName || allPrintSettings?.bankDetails?.bankName || ''}</span></div>
+                     <div className="flex"><span className="w-24">IFSC Code:</span> <span>{previewInvoice?.bankIfsc || allPrintSettings?.bankDetails?.bankIfsc || ''}</span></div>
+                     <div className="flex"><span className="w-24">A/C Number:</span> <span>{previewInvoice?.bankAccountNo || allPrintSettings?.bankDetails?.bankAccountNo || ''}</span></div>
+                     <div className="flex"><span className="w-24">Bank Branch:</span> <span>{previewInvoice?.bankBranch || allPrintSettings?.bankDetails?.bankBranch || ''}</span></div>
+                     <div className="flex"><span className="w-24">A/C Name:</span> <span>{previewInvoice?.bankAccountName || allPrintSettings?.bankDetails?.bankAccountName || ''}</span></div>
+                     <div className="flex"><span className="w-24">UPI ID:</span> <span>{previewInvoice?.upiId || allPrintSettings?.bankDetails?.upiId || ''}</span></div>
+                   </div>
                  </div>
                  <div className="flex-1 p-2 flex flex-col justify-between items-end text-right h-full pb-4">
                    <div>For, SWAYAM BILLING<br/>SOFTWARE</div>

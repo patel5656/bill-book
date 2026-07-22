@@ -19,6 +19,7 @@ import { ImportDataModal } from './ImportDataModal';
 import { SettingsDrawer } from './SettingsDrawer';
 import { ChangePasswordModal } from './ChangePasswordModal';
 import { ResetDatabaseModal } from './ResetDatabaseModal';
+import { LogoutModal } from './LogoutModal';
 
 export function TopNavbar({ toggleSidebar, isOpen }) {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -26,6 +27,7 @@ export function TopNavbar({ toggleSidebar, isOpen }) {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [isResetDatabaseModalOpen, setIsResetDatabaseModalOpen] = useState(false);
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   let user = {};
   try {
     user = JSON.parse(localStorage.getItem('user')) || {};
@@ -289,7 +291,10 @@ export function TopNavbar({ toggleSidebar, isOpen }) {
                   onClick={() => { setIsProfileOpen(false); navigate('/admin/registration'); }}
                   className="px-5 py-1.5 border border-green-600 text-green-600 rounded-sm text-[13px] font-medium hover:bg-green-50 transition-colors"
                 >Profile</button>
-                <button onClick={() => navigate('/login')} className="px-5 py-1.5 border border-[#dc3545] text-[#dc3545] rounded-sm text-[13px] font-medium hover:bg-red-50 transition-colors">Sign out</button>
+                <button onClick={() => {
+                  setIsProfileOpen(false);
+                  setIsLogoutModalOpen(true);
+                }} className="px-5 py-1.5 border border-[#dc3545] text-[#dc3545] rounded-sm text-[13px] font-medium hover:bg-red-50 transition-colors">Sign out</button>
               </div>
             </div>
           )}
@@ -297,7 +302,9 @@ export function TopNavbar({ toggleSidebar, isOpen }) {
 
         {/* Logout Button */}
         <button 
-          onClick={() => navigate('/login')}
+          onClick={() => {
+            setIsLogoutModalOpen(true);
+          }}
           className="flex items-center gap-1 sm:gap-1.5 pl-1 sm:pl-2 border-l border-gray-200 text-red-500 hover:text-red-700 flex-shrink-0 focus:outline-none transition-colors"
           title="Logout"
         >
@@ -322,6 +329,10 @@ export function TopNavbar({ toggleSidebar, isOpen }) {
       <ResetDatabaseModal 
         isOpen={isResetDatabaseModalOpen} 
         onClose={() => setIsResetDatabaseModalOpen(false)} 
+      />
+      <LogoutModal 
+        isOpen={isLogoutModalOpen} 
+        onClose={() => setIsLogoutModalOpen(false)} 
       />
     </>
   );

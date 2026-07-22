@@ -71,7 +71,6 @@ export function SettingsDrawer({ isOpen, onClose }) {
                <ToggleSetting label="Show Unit" checked={settings.showUnit} onChange={() => toggleSetting('showUnit')} />
                <ToggleSetting label="Primary Opening Qty" checked={settings.primaryOpeningQty} onChange={() => toggleSetting('primaryOpeningQty')} />
                <ToggleSetting label="Sec Opening Qty" checked={settings.secOpeningQty} onChange={() => toggleSetting('secOpeningQty')} />
-               <ToggleSetting label="Show Qty" checked={settings.showQty ?? true} onChange={() => toggleSetting('showQty')} />
                <ToggleSetting label="Show Warning" checked={settings.showWarning} onChange={() => toggleSetting('showWarning')} />
                <ToggleSetting label="Negative Stock Lock" checked={settings.negativeStockLock} onChange={() => toggleSetting('negativeStockLock')} />
                <ToggleSetting label="Use Product Code" checked={settings.useProductCode} onChange={() => toggleSetting('useProductCode')} />
@@ -89,6 +88,7 @@ export function SettingsDrawer({ isOpen, onClose }) {
                <ToggleSetting label="Customer-wise Rate" checked={settings.customerWiseRate} onChange={() => toggleSetting('customerWiseRate')} />
                <ToggleSetting label="Default Cash Payment" checked={settings.defaultCashPayment} onChange={() => toggleSetting('defaultCashPayment')} />
                <ToggleSetting label="Show IMEI" checked={settings.showIMEI} onChange={() => toggleSetting('showIMEI')} />
+               <ToggleSetting label="Show Free" checked={settings.showFreeQty} onChange={() => toggleSetting('showFreeQty')} />
             </div>
             
             {/* Select Inputs at bottom of dropdown */}
@@ -269,6 +269,7 @@ export function SettingsDrawer({ isOpen, onClose }) {
               <ToggleSetting label="Customer-wise Rate" checked={settings.customerWiseRate} onChange={() => toggleSetting('customerWiseRate')} />
               <ToggleSetting label="Default Cash Payment" checked={settings.defaultCashPayment} onChange={() => toggleSetting('defaultCashPayment')} />
               <ToggleSetting label="Show IMEI" checked={settings.showIMEI} onChange={() => toggleSetting('showIMEI')} />
+              <ToggleSetting label="Show Free" checked={settings.showFreeQty} onChange={() => toggleSetting('showFreeQty')} />
             </div>
 
             {/* Select and Input Fields */}

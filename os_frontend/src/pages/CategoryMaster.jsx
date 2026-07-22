@@ -44,7 +44,8 @@ export function CategoryMaster() {
             name: e.detail.name,
             purchaseDiscount: e.detail.purchaseDiscount,
             saleDiscount: e.detail.saleDiscount,
-            isActive: e.detail.isActive
+            isActive: e.detail.isActive,
+            attributes: e.detail.attributes
           });
           if (res.data.success) {
             fetchCategories();
@@ -54,7 +55,8 @@ export function CategoryMaster() {
             name: e.detail.name,
             purchaseDiscount: e.detail.purchaseDiscount,
             saleDiscount: e.detail.saleDiscount,
-            isActive: e.detail.isActive
+            isActive: e.detail.isActive,
+            attributes: e.detail.attributes
           });
           if (res.data.success) {
             fetchCategories();

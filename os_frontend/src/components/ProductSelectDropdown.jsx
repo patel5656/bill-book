@@ -1,13 +1,15 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Edit, Trash2, Filter, ChevronDown, Package } from 'lucide-react';
+import { Edit, Trash2, Filter, ChevronDown, Package, ScanBarcode } from 'lucide-react';
+import { BarcodeScannerModal } from './BarcodeScannerModal';
 
-export function ProductSelectDropdown({ products, value, onChange, onEdit, onDelete, showPurchasePrice }) {
+export function ProductSelectDropdown({ products, value, onChange, onEdit, onDelete, showPurchasePrice, searchMode = 'Product Name' }) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const dropdownRef = useRef(null);
   const inputRef = useRef(null);
   const [menuRect, setMenuRect] = useState(null);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -53,10 +55,21 @@ export function ProductSelectDropdown({ products, value, onChange, onEdit, onDel
 
   const selectedProduct = products.find(p => p.id === parseInt(value)) || null;
 
-  const filteredProducts = products.filter(p => 
-    p.name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    p.sku?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredProducts = products.filter(p => {
+    if (!searchTerm) return true;
+    const term = searchTerm.toLowerCase();
+    switch (searchMode) {
+      case 'Product Code':
+        return p.sku?.toLowerCase().includes(term);
+      case 'Barcode':
+        return p.barcode?.toLowerCase().includes(term);
+      case 'Batch No':
+        return p.batchNo?.toLowerCase().includes(term);
+      case 'Product Name':
+      default:
+        return p.name?.toLowerCase().includes(term) || p.sku?.toLowerCase().includes(term);
+    }
+  });
 
   const handleSelect = (productId) => {
     onChange(productId);
@@ -65,17 +78,34 @@ export function ProductSelectDropdown({ products, value, onChange, onEdit, onDel
   };
 
   return (
-    <div className="relative w-full h-full" ref={dropdownRef}>
+    <div className="relative w-full h-full flex items-center gap-1" ref={dropdownRef}>
       {/* Dropdown Trigger */}
       <div 
-        className="w-full h-full border border-transparent rounded-[3px] px-2 py-1 text-[13px] outline-none font-bold text-gray-800 bg-transparent flex items-center justify-between cursor-pointer hover:border-gray-300"
+        className="flex-1 h-full border border-transparent rounded-[3px] px-2 py-1 text-[13px] outline-none font-bold text-gray-800 bg-transparent flex items-center justify-between cursor-pointer hover:border-gray-300 min-w-0"
         onClick={() => setIsOpen(!isOpen)}
       >
         <span className="truncate flex-1 text-left">
-          {selectedProduct ? `${selectedProduct.name} - SKU: ${selectedProduct.sku}` : <span className="text-gray-400 font-normal">Select Product...</span>}
+          {selectedProduct ? `${selectedProduct.name} - SKU: ${selectedProduct.sku}` : <span className="text-gray-400 font-normal">Enter {searchMode}</span>}
         </span>
-        <ChevronDown className="w-4 h-4 text-gray-500 flex-shrink-0" />
+        <div className="flex items-center gap-1 ml-1">
+          <ChevronDown className="w-4 h-4 text-gray-500 flex-shrink-0" />
+        </div>
       </div>
+      
+      {/* Barcode Scanner Button */}
+      {searchMode === 'Barcode' && (
+         <div 
+           className="w-7 h-7 flex items-center justify-center bg-[#f4f7f6] border border-gray-300 rounded-[3px] hover:bg-gray-200 transition-colors cursor-pointer flex-shrink-0 shadow-sm"
+           onClick={(e) => { 
+             e.stopPropagation();
+             setIsOpen(false);
+             setIsScannerOpen(true);
+           }}
+           title="Scan Barcode"
+         >
+           <ScanBarcode className="w-4 h-4 text-gray-700" />
+         </div>
+      )}
 
       {/* Dropdown Menu (Portal) */}
       {isOpen && menuRect && createPortal(
@@ -91,19 +121,19 @@ export function ProductSelectDropdown({ products, value, onChange, onEdit, onDel
         >
           {/* Header & Search */}
           <div className="bg-[#343a40] text-white p-2 flex items-center gap-2 border-b border-gray-600 rounded-t-[3px]">
-             <div className="flex-1 flex bg-[#a6cdec] rounded-[3px] px-2 py-1.5 border border-blue-300">
+             <div className="flex-1 flex bg-[#a6cdec] rounded-[3px] px-2 py-1.5 border border-blue-300 items-center">
                <input 
                  ref={inputRef}
                  type="text" 
-                 placeholder="Enter Product Name" 
+                 placeholder={`Enter ${searchMode}`} 
                  value={searchTerm}
                  onChange={(e) => setSearchTerm(e.target.value)}
                  className="w-full bg-transparent border-none outline-none text-[13px] text-gray-800 font-bold placeholder-gray-500"
                />
              </div>
-             <button className="bg-[#117a8b] hover:bg-[#0f6674] text-white px-2 py-1.5 rounded-[3px] flex items-center gap-1 text-[12px] font-bold transition-colors">
-                <Filter className="w-3.5 h-3.5" /> Product Name
-             </button>
+             <div className="bg-[#117a8b] text-white px-2 py-1.5 rounded-[3px] flex items-center gap-1 text-[12px] font-bold">
+                <Filter className="w-3.5 h-3.5" /> {searchMode}
+             </div>
           </div>
 
           {/* Product List */}
@@ -196,6 +226,16 @@ export function ProductSelectDropdown({ products, value, onChange, onEdit, onDel
         </div>,
         document.body
       )}
+
+      {/* Barcode Scanner Modal */}
+      <BarcodeScannerModal 
+        isOpen={isScannerOpen} 
+        onClose={() => setIsScannerOpen(false)}
+        onScan={(scannedText) => {
+           setSearchTerm(scannedText);
+           setIsOpen(true);
+        }}
+      />
     </div>
   );
 }

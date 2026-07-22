@@ -4,6 +4,15 @@ import { X, Loader } from 'lucide-react';
 import { cn } from '../utils';
 import apiClient from '../api/apiClient';
 
+const INDIAN_STATES = [
+  "Andaman and Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", 
+  "Chandigarh", "Chattisgarh", "Dadra & Nagar Haveli and Daman & Diu", "Delhi", "Goa", 
+  "Gujarat", "Haryana", "Himachal Pradesh", "Jammu and Kashmir", "Jharkhand", "Karnataka", 
+  "Kerala", "Ladakh", "Lakshadweep Islands", "Madhya Pradesh", "Maharashtra", "Mizoram", 
+  "Nagaland", "Odisha", "Pondicherry", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", 
+  "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal"
+];
+
 export function FirmRegistration() {
   const navigate = useNavigate();
   
@@ -26,11 +35,20 @@ export function FirmRegistration() {
   
   // Dummy fields (not in DB yet)
   const [stateName, setStateName] = useState('');
+  const [isStateDropdownOpen, setIsStateDropdownOpen] = useState(false);
   const [gstin, setGstin] = useState('');
   const [location, setLocation] = useState('');
   const [pinCode, setPinCode] = useState('');
   const [website, setWebsite] = useState('');
   const [stamp, setStamp] = useState(null);
+
+  // Bank fields
+  const [bankName, setBankName] = useState('');
+  const [bankAccountName, setBankAccountName] = useState('');
+  const [bankBranch, setBankBranch] = useState('');
+  const [bankIfsc, setBankIfsc] = useState('');
+  const [bankAccountNo, setBankAccountNo] = useState('');
+  const [upiId, setUpiId] = useState('');
 
   useEffect(() => {
     fetchCompanyDetails();
@@ -48,6 +66,20 @@ export function FirmRegistration() {
         setOwnerName(comp.ownerName || '');
         setOwnerEmail(comp.ownerEmail || '');
         setLogo(comp.logo || null);
+      }
+      
+      const settingsRes = await apiClient.get('/settings');
+      if (settingsRes.data.success && settingsRes.data.data?.printSettings?.bankDetails) {
+        const bd = settingsRes.data.data.printSettings.bankDetails;
+        if (bd.bankName || bd.bankAccountName || bd.bankBranch || bd.bankIfsc || bd.bankAccountNo || bd.upiId) {
+          setBankName(bd.bankName || '');
+          setBankAccountName(bd.bankAccountName || '');
+          setBankBranch(bd.bankBranch || '');
+          setBankIfsc(bd.bankIfsc || '');
+          setBankAccountNo(bd.bankAccountNo || '');
+          setUpiId(bd.upiId || '');
+          setShowBankInfo(true);
+        }
       }
     } catch (err) {
       setError('Failed to load company details.');
@@ -69,6 +101,25 @@ export function FirmRegistration() {
         ownerEmail,
         logo
       });
+
+      // Update bank details in settings
+      const settingsRes = await apiClient.get('/settings');
+      const currentPrintSettings = settingsRes.data?.data?.printSettings || {};
+      
+      await apiClient.put('/settings', {
+        printSettings: {
+          ...currentPrintSettings,
+          bankDetails: {
+            bankName,
+            bankAccountName,
+            bankBranch,
+            bankIfsc,
+            bankAccountNo,
+            upiId
+          }
+        }
+      });
+
       if (res.data.success) {
         setSuccess('Firm details updated successfully!');
       }
@@ -173,15 +224,50 @@ export function FirmRegistration() {
             </div>
 
             {/* State */}
-            <div>
+            <div className="relative">
               <label className="block text-[13px] font-bold text-gray-800 mb-1">State</label>
               <input 
-                type="text" 
+                type="text"
                 value={stateName}
-                onChange={e => setStateName(e.target.value)}
-                placeholder="Enter State" 
-                className="w-full min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5]"
+                onChange={e => {
+                  setStateName(e.target.value);
+                  setIsStateDropdownOpen(true);
+                }}
+                onFocus={() => setIsStateDropdownOpen(true)}
+                onBlur={() => setTimeout(() => setIsStateDropdownOpen(false), 200)}
+                placeholder="Enter State"
+                className="w-full min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5] bg-white"
               />
+              <div 
+                className="pointer-events-none absolute bottom-0 right-0 flex h-[31px] items-center px-2 text-gray-500 cursor-pointer"
+                onClick={() => setIsStateDropdownOpen(!isStateDropdownOpen)}
+              >
+                <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+                  <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" />
+                </svg>
+              </div>
+              {isStateDropdownOpen && (
+                <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-[3px] shadow-lg max-h-[200px] overflow-y-auto">
+                  {INDIAN_STATES
+                    .filter(s => s.toLowerCase().includes(stateName.toLowerCase()))
+                    .map(s => (
+                      <div
+                        key={s}
+                        className="px-3 py-1.5 text-[13px] hover:bg-[#4F46E5] hover:text-white cursor-pointer text-gray-700"
+                        onMouseDown={(e) => {
+                          e.preventDefault(); // Prevent onBlur from firing before click
+                          setStateName(s);
+                          setIsStateDropdownOpen(false);
+                        }}
+                      >
+                        {s}
+                      </div>
+                    ))}
+                  {INDIAN_STATES.filter(s => s.toLowerCase().includes(stateName.toLowerCase())).length === 0 && (
+                      <div className="px-3 py-1.5 text-[13px] text-gray-500">No state found</div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Gstin */}
@@ -313,19 +399,12 @@ export function FirmRegistration() {
                         <div>
                             <label className="block text-[13px] font-bold text-gray-800 mb-1">Add WhatsApp Number</label>
                             <div className="relative">
-                                <select className="w-full min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5] text-gray-500 bg-white appearance-none">
-                                  <option value="">Hint - Better to use First Number as WhatsApp</option>
-                                </select>
-                                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
-                                  <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-                                    <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" />
-                                  </svg>
-                                </div>
+                                <input 
+                                  type="text" 
+                                  placeholder="Hint - Better to use First Number as WhatsApp"
+                                  className="w-full min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5] text-gray-700 bg-white"
+                                />
                             </div>
-                        </div>
-                        <div>
-                            <label className="block text-[13px] font-bold text-gray-800 mb-1">AI API KEY</label>
-                            <input type="text" className="w-full min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5]" />
                         </div>
                     </div>
                 </div>
@@ -348,32 +427,61 @@ export function FirmRegistration() {
                         <span className="text-[12px] font-bold text-gray-800">Add Banks Information for Invoices</span>
                     </div>
                     
-                    <div className="flex flex-wrap md:flex-nowrap gap-4 border border-gray-200 px-4 py-3 items-end bg-white">
-                        <div className="w-full md:w-[200px]">
-                            <label className="block text-[13px] font-bold text-gray-800 mb-1">Financial Year</label>
-                            <div className="relative">
-                                <select className="w-full min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5] bg-white appearance-none">
-                                    <option>26-27</option>
-                                    <option>25-26</option>
-                                </select>
-                                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
-                                  <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-                                    <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" />
-                                  </svg>
+                    {showBankInfo && (
+                        <div className="border border-gray-200 bg-white">
+                            <div className="flex flex-wrap md:flex-nowrap gap-4 px-4 py-3 items-end">
+                                <div className="w-full md:w-[200px]">
+                                    <label className="block text-[13px] font-bold text-gray-800 mb-1">Financial Year</label>
+                                    <div className="relative">
+                                        <select className="w-full min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5] bg-white appearance-none">
+                                            <option>26-27</option>
+                                            <option>25-26</option>
+                                        </select>
+                                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                                          <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+                                            <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" />
+                                          </svg>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="flex-1 w-full">
+                                    <label className="block text-[13px] font-bold text-gray-800 mb-1">LUT/Bond NO</label>
+                                    <input type="text" className="w-full min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5]" />
+                                </div>
+                            </div>
+                            
+                            <div className="px-4 pb-4 flex flex-col gap-4">
+                                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                    <div>
+                                        <label className="block text-[13px] font-bold text-gray-800 mb-1">Bank Name</label>
+                                        <input type="text" value={bankName} onChange={(e) => setBankName(e.target.value)} className="w-full min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5]" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-[13px] font-bold text-gray-800 mb-1">Bank's Account Name</label>
+                                        <input type="text" value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value)} className="w-full min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5]" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-[13px] font-bold text-gray-800 mb-1">Branch</label>
+                                        <input type="text" value={bankBranch} onChange={(e) => setBankBranch(e.target.value)} className="w-full min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5]" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-[13px] font-bold text-gray-800 mb-1">Bank IFSC</label>
+                                        <input type="text" value={bankIfsc} onChange={(e) => setBankIfsc(e.target.value)} className="w-full min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5]" />
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                    <div className="md:col-span-1">
+                                        <label className="block text-[13px] font-bold text-gray-800 mb-1">Bank Account Number</label>
+                                        <input type="text" value={bankAccountNo} onChange={(e) => setBankAccountNo(e.target.value)} className="w-full min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5]" />
+                                    </div>
+                                    <div className="md:col-span-1">
+                                        <label className="block text-[13px] font-bold text-gray-800 mb-1">UPI ID</label>
+                                        <input type="text" value={upiId} onChange={(e) => setUpiId(e.target.value)} className="w-full min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5]" />
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                        <div className="flex-1 w-full">
-                            <label className="block text-[13px] font-bold text-gray-800 mb-1">LUT/Bond NO</label>
-                            <input type="text" className="w-full min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5]" />
-                        </div>
-                        <div className="w-full md:w-auto flex flex-col items-center justify-center">
-                            <label className="block text-[11px] font-bold text-gray-500 mb-1 text-center w-full uppercase tracking-wider">Action</label>
-                            <button className="bg-[#28a745] hover:bg-[#218838] text-white rounded-[3px] flex items-center justify-center w-8 h-[30px] transition-colors">
-                                <span className="font-bold text-lg leading-none">+</span>
-                            </button>
-                        </div>
-                    </div>
+                    )}
                 </div>
 
               </div>
@@ -383,15 +491,19 @@ export function FirmRegistration() {
         </div>
 
         {/* Footer Actions */}
-        <div className="bg-[#f8f9fa] border-t border-gray-200 px-4 py-3 flex justify-between items-center">
-          <button 
-            onClick={handleUpdate}
-            disabled={saving}
-            className="bg-[#ffc107] hover:bg-[#e0a800] text-gray-900 text-[13px] font-medium px-5 py-1.5 rounded-[3px] transition-colors border border-transparent disabled:opacity-70 flex items-center gap-2"
-          >
-            {saving && <Loader className="w-4 h-4 animate-spin text-gray-900" />}
-            Update
-          </button>
+        <div className="bg-[#f8f9fa] border-t border-gray-200 px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <button 
+              onClick={handleUpdate}
+              disabled={saving}
+              className="bg-[#ffc107] hover:bg-[#e0a800] text-gray-900 text-[13px] font-medium px-5 py-1.5 rounded-[3px] transition-colors border border-transparent disabled:opacity-70 flex items-center gap-2"
+            >
+              {saving && <Loader className="w-4 h-4 animate-spin text-gray-900" />}
+              Update
+            </button>
+            {success && <span className="text-green-600 text-[13px] font-medium">{success}</span>}
+            {error && <span className="text-red-600 text-[13px] font-medium">{error}</span>}
+          </div>
           <button 
             onClick={() => navigate('/dashboard')}
             className="bg-white hover:bg-gray-50 text-gray-700 text-[13px] font-medium px-5 py-1.5 rounded-[3px] min-w-0 border border-gray-300 transition-colors"

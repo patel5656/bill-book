@@ -4,9 +4,11 @@ import {
 } from 'lucide-react';
 import apiClient from '../api/apiClient';
 import { useSettings } from '../context/SettingsContext';
+import { useNavigate } from 'react-router-dom';
 
 export function CollectionReportModal({ isOpen, onClose }) {
   const { formatAmount, currentCurrency } = useSettings();
+  const navigate = useNavigate();
   const [reportDate, setReportDate] = useState(new Date().toISOString().split('T')[0]);
   const [period, setPeriod] = useState('Today');
   const dateInputRef = useRef(null);
@@ -283,7 +285,15 @@ export function CollectionReportModal({ isOpen, onClose }) {
             </div>
             
             <div className="border border-gray-200 rounded-[4px] bg-white overflow-hidden shadow-sm flex flex-col mb-4">
-              <div className="flex items-center justify-between p-3 border-b border-gray-100">
+              <div 
+                className="flex items-center justify-between p-3 border-b border-gray-100 cursor-pointer hover:bg-gray-50 transition-colors"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onClose();
+                  window.location.href = '/admin/cash_bank_summary';
+                }}
+              >
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-[#4F46E5] text-white flex items-center justify-center font-bold text-[14px]">
                     1
@@ -295,7 +305,15 @@ export function CollectionReportModal({ isOpen, onClose }) {
                 </div>
                 <span className="font-bold text-[16px] text-[#007bff]">{formatAmount(data.accounts.cash)}</span>
               </div>
-              <div className="flex items-center justify-between p-3 border-b border-gray-100">
+              <div 
+                className="flex items-center justify-between p-3 border-b border-gray-100 cursor-pointer hover:bg-gray-50 transition-colors"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onClose();
+                  window.location.href = '/admin/bank-ledger';
+                }}
+              >
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-[#4F46E5] text-white flex items-center justify-center font-bold text-[14px]">
                     2

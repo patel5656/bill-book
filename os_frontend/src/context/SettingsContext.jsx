@@ -27,7 +27,6 @@ export function SettingsProvider({ children }) {
       showPurchaseOrder: true,
       showSalesOrder: false,
       currency: 'INR',
-      showQty: true,
       ...parsed
     };
   });
