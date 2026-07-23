@@ -60,6 +60,7 @@ export function PrintSetting() {
     showLogo: false,
     showMobileNumber: true,
     showEmail: true,
+    showQrCode: true,
     labelGstin: 'GSTIN',
     labelInvoiceNumber: 'Invoice Number',
     labelDate: 'Date',
@@ -313,13 +314,6 @@ export function PrintSetting() {
 
 
   // Calculate parsed items and totals
-  const dummyItems = [
-    { name: 'Adrian Bell', qty: 1, rate: 1000, discount: 120, taxableValue: 880, totalAmount: 1006.40 },
-    { name: 'Saree', qty: 1, rate: 1500, discount: 20, taxableValue: 1200, totalAmount: 1416.00 },
-    { name: 'Blue Saree', qty: 5, rate: 781, discount: 0, taxableValue: 3905, totalAmount: 4999.68, desc: tableSettings.showThHsnSac ? '( HSN/SAC: 1006, GST: 28% )' : '' },
-    { name: 'Cricket Bat', qty: 3, rate: 100, discount: 0, taxableValue: 300, totalAmount: 384.00, desc: tableSettings.showThGst ? '(GST: 28%)' : '' }
-  ];
-
   const parsedItems = previewInvoice?.items?.length > 0 
     ? previewInvoice.items.map(i => ({
         name: i.product?.name || i.name || 'Unknown',
@@ -330,7 +324,7 @@ export function PrintSetting() {
         totalAmount: i.amount || 0,
         desc: ''
       }))
-    : dummyItems;
+    : [];
 
   let totalQty = 0;
   let totalTaxable = 0;
@@ -340,6 +334,12 @@ export function PrintSetting() {
     totalTaxable += Number(i.taxableValue);
     totalFinal += Number(i.totalAmount);
   });
+
+  const qrUpiId = previewInvoice?.upiId || allPrintSettings?.bankDetails?.upiId || '9000000000@axisbank';
+  const qrPayeeName = allPrintSettings?.bankDetails?.bankAccountName || 'Merchant';
+  const qrAmount = previewInvoice?.totalAmount ? Number(previewInvoice.totalAmount).toFixed(2) : totalFinal.toFixed(2);
+  const qrUpiLink = `upi://pay?pa=${qrUpiId}&pn=${encodeURIComponent(qrPayeeName)}&am=${qrAmount}`;
+  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrUpiLink)}`;
 
   const getFormatStyles = () => {
     switch (pdfFormat) {
@@ -476,11 +476,13 @@ export function PrintSetting() {
                      <p>pass BILL3: 1</p>
                    </div>
                    {/* QR Code */}
-                   <div className="w-[120px] flex items-center justify-center">
-                      <div className="w-[80px] h-[80px] bg-gray-100 flex items-center justify-center">
-                        <img src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(`upi://pay?pa=9000000000@axisbank&pn=Swayam&am=${previewInvoice?.totalAmount ? Number(previewInvoice.totalAmount).toFixed(2) : totalFinal.toFixed(2)}`)}`} alt="QR Code" className="w-full h-full" />
+                   {headerSettings.showQrCode && (
+                     <div className="w-[120px] flex items-center justify-center">
+                        <div className="w-[80px] h-[80px] bg-gray-100 flex items-center justify-center">
+                          <img src={qrCodeUrl} alt="QR Code" className="w-full h-full" />
+                        </div>
                       </div>
-                    </div>
+                   )}
                    </div>
                  </div>
 
@@ -957,9 +959,9 @@ export function PrintSetting() {
             )}
             {/* QR and Thank you */}
             <div className="w-full flex flex-col items-center gap-4 mt-auto">
-              {footerSettings.showQrCode && (
+              {(headerSettings.showQrCode && footerSettings.showQrCode) && (
                 <div className="w-24 h-24">
-                  <img src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(`upi://pay?pa=9000000000@axisbank&pn=Swayam&am=${previewInvoice?.totalAmount ? Number(previewInvoice.totalAmount).toFixed(2) : totalFinal.toFixed(2)}`)}`} alt="QR Code" className="w-full h-full" />
+                  <img src={qrCodeUrl} alt="QR Code" className="w-full h-full" />
                 </div> 
               )}
               <div className="text-[#1f2937] text-center" style={{ fontSize: `${customization.footerNoteFontSize}px` }}>
@@ -1627,6 +1629,19 @@ export function PrintSetting() {
                   className={`w-9 h-5 rounded-full relative transition-colors ${headerSettings.showEmail ? 'bg-[#4F46E5]' : 'bg-gray-200 border border-gray-300'}`}
                 >
                   <div className={`absolute top-[2px] w-4 h-4 rounded-full bg-white shadow-sm transition-all ${headerSettings.showEmail ? 'left-[18px]' : 'left-[2px]'}`}></div>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-[13px] text-[#4b5563] font-medium">
+                  QR Code
+                  <svg className="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                </div>
+                <button 
+                  onClick={() => setHeaderSettings(prev => ({ ...prev, showQrCode: !prev.showQrCode }))}
+                  className={`w-9 h-5 rounded-full relative transition-colors ${headerSettings.showQrCode ? 'bg-[#4F46E5]' : 'bg-gray-200 border border-gray-300'}`}
+                >
+                  <div className={`absolute top-[2px] w-4 h-4 rounded-full bg-white shadow-sm transition-all ${headerSettings.showQrCode ? 'left-[18px]' : 'left-[2px]'}`}></div>
                 </button>
               </div>
 
