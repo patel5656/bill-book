@@ -85,7 +85,7 @@ export function ProductSelectDropdown({ products, value, onChange, onEdit, onDel
         onClick={() => setIsOpen(!isOpen)}
       >
         <span className="truncate flex-1 text-left">
-          {selectedProduct ? `${selectedProduct.name} - SKU: ${selectedProduct.sku}` : <span className="text-gray-400 font-normal">Enter {searchMode}</span>}
+          {selectedProduct ? `${selectedProduct.name} - SKU: ${selectedProduct.sku ? selectedProduct.sku.replace(/-\d{9,}.*$/, '') : ''}` : <span className="text-gray-400 font-normal">Enter {searchMode}</span>}
         </span>
         <div className="flex items-center gap-1 ml-1">
           <ChevronDown className="w-4 h-4 text-gray-500 flex-shrink-0" />
