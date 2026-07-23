@@ -5,12 +5,14 @@ import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { cn } from '../utils';
 import { useSettings } from '../context/SettingsContext';
+import { ConfigureVariantsModal } from './ConfigureVariantsModal';
 
 export function SettingsDrawer({ isOpen, onClose }) {
   const location = useLocation();
   const { t } = useTranslation();
   const { settings, toggleSetting, updateSetting } = useSettings();
   const [currencies, setCurrencies] = useState([]);
+  const [showVariantsModal, setShowVariantsModal] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -89,6 +91,14 @@ export function SettingsDrawer({ isOpen, onClose }) {
                <ToggleSetting label="Default Cash Payment" checked={settings.defaultCashPayment} onChange={() => toggleSetting('defaultCashPayment')} />
                <ToggleSetting label="Show IMEI" checked={settings.showIMEI} onChange={() => toggleSetting('showIMEI')} />
                <ToggleSetting label="Show Free" checked={settings.showFreeQty} onChange={() => toggleSetting('showFreeQty')} />
+               <ToggleSetting label="Manage Variants" checked={settings.manageVariants} onChange={() => {
+                 toggleSetting('manageVariants');
+                 if (!settings.manageVariants) {
+                   setShowVariantsModal(true);
+                 } else {
+                   setShowVariantsModal(false);
+                 }
+               }} />
             </div>
             
             {/* Select Inputs at bottom of dropdown */}
@@ -241,6 +251,7 @@ export function SettingsDrawer({ isOpen, onClose }) {
             </button>
           </div>
         </div>
+        {showVariantsModal && <ConfigureVariantsModal isOpen={showVariantsModal} onClose={() => setShowVariantsModal(false)} />}
       </>
     );
   }
@@ -270,6 +281,14 @@ export function SettingsDrawer({ isOpen, onClose }) {
               <ToggleSetting label="Default Cash Payment" checked={settings.defaultCashPayment} onChange={() => toggleSetting('defaultCashPayment')} />
               <ToggleSetting label="Show IMEI" checked={settings.showIMEI} onChange={() => toggleSetting('showIMEI')} />
               <ToggleSetting label="Show Free" checked={settings.showFreeQty} onChange={() => toggleSetting('showFreeQty')} />
+              <ToggleSetting label="Manage Variants" checked={settings.manageVariants} onChange={() => {
+                toggleSetting('manageVariants');
+                if (!settings.manageVariants) {
+                  setShowVariantsModal(true);
+                } else {
+                  setShowVariantsModal(false);
+                }
+              }} />
             </div>
 
             {/* Select and Input Fields */}
@@ -423,6 +442,7 @@ export function SettingsDrawer({ isOpen, onClose }) {
           </div>
 
         </div>
+        {showVariantsModal && <ConfigureVariantsModal isOpen={showVariantsModal} onClose={() => setShowVariantsModal(false)} />}
       </>
     );
   }

@@ -159,6 +159,9 @@ export function SalesInvoice() {
     disc2: "",
     disc2Type: '%',
     imei: "",
+    ram: "",
+    storage: "",
+    color: "",
     amount: 0,
     taxRate: 0
   });
@@ -450,6 +453,9 @@ export function SalesInvoice() {
         discount1: Number(r.disc1Type === '%' ? (r.price * r.qty * (Number(r.disc1) || 0) / 100) : r.disc1) || 0,
         discount2: Number(r.disc2Type === '%' ? (Math.max(0, (r.price * r.qty) - (r.disc1Type === '%' ? (r.price * r.qty * (Number(r.disc1) || 0) / 100) : Number(r.disc1) || 0))) * (Number(r.disc2) || 0) / 100 : r.disc2) || 0,
         imei: r.imei,
+        ram: r.ram,
+        storage: r.storage,
+        color: r.color,
         amount: Number(r.amount) || 0,
         gstRate: Number(r.gstRate) || 0,
         gstAmount: Number(r.gstAmount) || 0,
@@ -524,6 +530,9 @@ export function SalesInvoice() {
         discount1: Number(r.disc1Type === '%' ? (r.price * r.qty * (Number(r.disc1) || 0) / 100) : r.disc1) || 0,
         discount2: Number(r.disc2Type === '%' ? (Math.max(0, (r.price * r.qty) - (r.disc1Type === '%' ? (r.price * r.qty * (Number(r.disc1) || 0) / 100) : Number(r.disc1) || 0))) * (Number(r.disc2) || 0) / 100 : r.disc2) || 0,
         imei: r.imei,
+        ram: r.ram,
+        storage: r.storage,
+        color: r.color,
         amount: Number(r.amount) || 0,
         gstRate: Number(r.gstRate) || 0,
         gstAmount: Number(r.gstAmount) || 0,
@@ -823,7 +832,7 @@ export function SalesInvoice() {
               </div>
               {settings.showDiscount && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center text-blue-300 hover:bg-gray-700 transition-colors">DISC 1</div>}
               {settings.showDiscount2 && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center text-blue-300 hover:bg-gray-700 transition-colors">DISC 2</div>}
-              {settings.showIMEI && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center text-purple-300 hover:bg-gray-700 transition-colors">IMEI</div>}
+              {settings.showIMEI && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center text-purple-300 hover:bg-gray-700 transition-colors leading-tight"><span>IMEI /</span><span>SPECS</span></div>}
               <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">AMOUNT</div>
               <div className="py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">ACTION</div>
             </div>
@@ -1025,13 +1034,34 @@ export function SalesInvoice() {
 
                 {/* IMEI Select */}
                 {settings.showIMEI && (
-                  <div className="border-r border-gray-200 p-1 flex items-center justify-center">
+                  <div className="border-r border-gray-200 p-1 flex flex-col gap-1 justify-center">
                       <input 
                         type="text"
                         placeholder="IMEI..."
                         value={row.imei || ''}
                         onChange={(e) => updateRow(idx, 'imei', e.target.value)}
-                        className="w-full h-full border border-purple-200 bg-purple-50 rounded-[3px] px-1 text-[11px] outline-none text-purple-800"
+                        className="w-full border border-purple-200 bg-purple-50 rounded-[3px] px-1 py-0.5 text-[10px] outline-none text-purple-800 font-bold"
+                      />
+                      <input 
+                        type="text"
+                        placeholder="RAM..."
+                        value={row.ram || ''}
+                        onChange={(e) => updateRow(idx, 'ram', e.target.value)}
+                        className="w-full border border-gray-200 bg-white rounded-[3px] px-1 py-0.5 text-[10px] outline-none text-gray-800"
+                      />
+                      <input 
+                        type="text"
+                        placeholder="Storage..."
+                        value={row.storage || ''}
+                        onChange={(e) => updateRow(idx, 'storage', e.target.value)}
+                        className="w-full border border-gray-200 bg-white rounded-[3px] px-1 py-0.5 text-[10px] outline-none text-gray-800"
+                      />
+                      <input 
+                        type="text"
+                        placeholder="Color..."
+                        value={row.color || ''}
+                        onChange={(e) => updateRow(idx, 'color', e.target.value)}
+                        className="w-full border border-gray-200 bg-white rounded-[3px] px-1 py-0.5 text-[10px] outline-none text-gray-800"
                       />
                   </div>
                 )}

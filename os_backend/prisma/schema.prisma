@@ -303,6 +303,9 @@ model InvoiceItem {
   mfgDate   String?
   expDate   String?
   imei      String?
+  ram       String?
+  storage   String?
+  color     String?
   amount    Float    @default(0)
   gstRate   Float    @default(0)
   gstAmount Float    @default(0)

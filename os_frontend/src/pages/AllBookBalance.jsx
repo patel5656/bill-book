@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BarChart2, X, Calendar, Search, Info, TrendingUp, TrendingDown, DollarSign, Loader2 } from 'lucide-react';
+import { BarChart2, X, Calendar, Search, Info, TrendingUp, TrendingDown, IndianRupee, Loader2 } from 'lucide-react';
 import apiClient from '../api/apiClient';
 import { useSettings } from '../context/SettingsContext';
 
@@ -301,7 +301,7 @@ export function AllBookBalance() {
                         ? 'border-indigo-200 bg-indigo-50'
                         : 'border-red-200 bg-red-50'
                     }`}>
-                      <DollarSign className={`w-6 h-6 mb-1 ${(collectionData.netCollection || 0) >= 0 ? 'text-[#4F46E5]' : 'text-red-600'}`} strokeWidth={2} />
+                      <IndianRupee className={`w-6 h-6 mb-1 ${(collectionData.netCollection || 0) >= 0 ? 'text-[#4F46E5]' : 'text-red-600'}`} strokeWidth={2} />
                       <div className="text-[10px] text-gray-500 mb-1">Net Collection</div>
                       <div className={`text-[18px] font-bold ${
                         (collectionData.netCollection || 0) >= 0 ? 'text-[#4F46E5]' : 'text-red-600'

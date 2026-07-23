@@ -48,7 +48,7 @@ export function EmployeeLedger() {
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const listRef = useRef(null);
 
-  const filteredEmployees = employees.filter(emp => emp.employeeName.toLowerCase().includes(employeeSearch.toLowerCase()));
+  const filteredEmployees = employees.filter(emp => (emp.name || emp.employeeName || '').toLowerCase().includes((employeeSearch || '').toLowerCase()));
 
   useEffect(() => {
     setHighlightedIndex(filteredEmployees.length > 0 ? 0 : -1);

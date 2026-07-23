@@ -11,7 +11,6 @@ import {
   Calendar,
   ShoppingCart,
   Coins,
-  BadgeDollarSign,
   Calculator,
   Info
 } from 'lucide-react';

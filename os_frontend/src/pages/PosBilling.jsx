@@ -16,7 +16,7 @@ import {
   Wallet
 } from 'lucide-react';
 import { cn, getPurchasePriceCode } from '../utils';
-import { ProductMasterModal } from '../components/ProductMasterModal';
+import { ItemMasterModal } from '../components/ItemMasterModal';
 import apiClient from '../api/apiClient';
 
 export function PosBilling() {
@@ -44,7 +44,7 @@ export function PosBilling() {
   });
   
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
-  const [isProductModalOpen, setIsProductModalOpen] = useState(false);
+  const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [lastInvoiceId, setLastInvoiceId] = useState(null);
   const [lastInvoiceNo, setLastInvoiceNo] = useState('');
   
@@ -498,7 +498,7 @@ export function PosBilling() {
               </form>
               <button 
                 type="button"
-                onClick={() => setIsProductModalOpen(true)}
+                onClick={() => setIsItemModalOpen(true)}
                 className="bg-[#28a745] hover:bg-[#218838] text-white px-3 py-2 rounded-[4px] shadow-sm flex items-center justify-center transition-colors"
                 title="Add New Product"
               >
@@ -950,13 +950,13 @@ export function PosBilling() {
         }
       `}} />
 
-      <ProductMasterModal 
-        isOpen={isProductModalOpen}
-        onClose={() => setIsProductModalOpen(false)}
-        onSubmit={(newProduct) => {
-          setProducts(prev => [newProduct, ...prev]);
-          if (newProduct.isQuickItem) {
-            setQuickItems(prev => [newProduct, ...prev]);
+      <ItemMasterModal 
+        isOpen={isItemModalOpen}
+        onClose={() => setIsItemModalOpen(false)}
+        onSave={(newItem) => {
+          setProducts(prev => [newItem, ...prev]);
+          if (newItem.isQuickItem) {
+            setQuickItems(prev => [newItem, ...prev]);
           }
         }}
       />

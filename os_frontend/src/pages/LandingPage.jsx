@@ -21,7 +21,6 @@ import {
   X,
   Building,
   Settings,
-  DollarSign,
   Briefcase,
   Store,
   Truck,

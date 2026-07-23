@@ -1,29 +1,37 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 
-export function CashBankMasterModal({ isOpen, onClose }) {
+export function CashBankMasterModal({ isOpen, onClose, initialBookName = '', onSuccess }) {
   const [isActive, setIsActive] = useState(true);
-  const [bookName, setBookName] = useState('');
+  const [bookName, setBookName] = useState(initialBookName);
   const [type, setType] = useState('CASH BOOK');
   const [address, setAddress] = useState('');
   const [branch, setBranch] = useState('');
   const [ifsc, setIfsc] = useState('');
   const [accountNo, setAccountNo] = useState('');
 
+  React.useEffect(() => {
+    if (isOpen) {
+      setBookName(initialBookName);
+    }
+  }, [isOpen, initialBookName]);
+
   const handleSubmit = () => {
     if (bookName.trim() !== '') {
-      window.dispatchEvent(new CustomEvent('bankAdded', { 
-        detail: { 
-          id: Date.now(), 
-          name: bookName, 
-          type: type, 
-          balance: 0,
-          address,
-          branch,
-          ifsc,
-          accountNo
-        } 
-      }));
+      const payload = { 
+        name: bookName, 
+        type: type, 
+        balance: 0,
+        address,
+        branch,
+        ifsc,
+        accountNo
+      };
+      if (onSuccess) {
+        onSuccess(payload);
+      } else {
+        window.dispatchEvent(new CustomEvent('bankAdded', { detail: { id: Date.now(), ...payload } }));
+      }
     }
     setBookName('');
     setType('CASH BOOK');

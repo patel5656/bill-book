@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import apiClient from '../api/apiClient';
 import { X, Calendar, PlusSquare, Plus, ChevronDown, ChevronUp, Edit2, Trash2 } from 'lucide-react';
+import { CashBankMasterModal } from '../components/CashBankMasterModal';
 import { cn } from '../utils';
 
 export function BankLedger() {
@@ -19,6 +20,10 @@ export function BankLedger() {
   // Form state
   const [entryDate, setEntryDate] = useState(new Date().toISOString().split('T')[0]);
   const [toBankId, setToBankId] = useState("");
+  const [toBankSearch, setToBankSearch] = useState("");
+  const [isToDropdownOpen, setIsToDropdownOpen] = useState(false);
+  const [isBankModalOpen, setIsBankModalOpen] = useState(false);
+  const toDropdownRef = useRef(null);
   const [transferAmount, setTransferAmount] = useState('');
   const [bankCharges, setBankCharges] = useState('');
   const [remark, setRemark] = useState('');
@@ -81,10 +86,29 @@ export function BankLedger() {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setIsDropdownOpen(false);
       }
+      if (toDropdownRef.current && !toDropdownRef.current.contains(event.target)) {
+        setIsToDropdownOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  const handleToBankAdded = async (payload) => {
+    try {
+      const res = await apiClient.post('/banks', payload);
+      if (res.data.success) {
+        await fetchBanks();
+        const newBank = res.data.data;
+        setToBankId(newBank.id.toString());
+        setToBankSearch(newBank.name);
+        setIsBankModalOpen(false);
+        setIsToDropdownOpen(false);
+      }
+    } catch (err) {
+      console.error('Error creating bank account:', err);
+    }
+  };
 
   const fetchBanks = async () => {
     try {
@@ -134,6 +158,7 @@ export function BankLedger() {
         setBankCharges('');
         setRemark('');
         setToBankId("");
+        setToBankSearch("");
         fetchTransactions(selectedBank);
         fetchBanks(); // To update balances in dropdown
       }
@@ -320,17 +345,52 @@ export function BankLedger() {
                   className="w-full h-[32px] border border-gray-300 rounded-[3px] px-2 text-[13px] outline-none text-gray-600"
                 />
               </div>
-              <div className="border-r border-gray-200 p-1 flex items-center">
-                 <select 
-                   value={toBankId}
-                   onChange={e => setToBankId(e.target.value)}
+              <div className="border-r border-gray-200 p-1 flex items-center relative" ref={toDropdownRef}>
+                 <input 
+                   type="text"
+                   value={toBankSearch}
+                   onFocus={() => setIsToDropdownOpen(true)}
+                   onChange={e => {
+                     setToBankSearch(e.target.value);
+                     setIsToDropdownOpen(true);
+                     const matched = banks.find(b => b.name.toLowerCase() === e.target.value.toLowerCase() && b.id !== selectedBank?.id);
+                     if (matched) {
+                       setToBankId(matched.id.toString());
+                     } else {
+                       setToBankId("");
+                     }
+                   }}
+                   placeholder="Select To Cash/Bank (Optional)"
                    className="w-full h-[32px] border border-gray-300 rounded-[3px] px-2 text-[13px] outline-none text-gray-700 bg-white"
-                 >
-                   <option value="">Select To Cash/Bank (Optional)</option>
-                   {banks.filter(b => b.id !== selectedBank?.id).map(b => (
-                     <option key={b.id} value={b.id}>{b.name}</option>
-                   ))}
-                 </select>
+                 />
+                 {isToDropdownOpen && (
+                   <div className="absolute top-[100%] left-0 w-[200px] mt-0.5 bg-[#add8e6] border border-gray-300 shadow-lg z-[999] max-h-[250px] overflow-y-auto rounded-[3px] text-left">
+                     {banks.filter(b => b.id !== selectedBank?.id && b.name.toLowerCase().includes(toBankSearch.toLowerCase())).map(b => (
+                       <div 
+                         key={b.id} 
+                         className="p-2 border-b border-gray-300 hover:bg-[#8ec2d8] cursor-pointer text-[13px] text-gray-800 font-medium"
+                         onClick={() => {
+                           setToBankSearch(b.name);
+                           setToBankId(b.id.toString());
+                           setIsToDropdownOpen(false);
+                         }}
+                       >
+                         {b.name}
+                       </div>
+                     ))}
+                     {toBankSearch.trim() !== '' && !banks.some(b => b.name.toLowerCase() === toBankSearch.toLowerCase()) && (
+                       <div 
+                         className="p-2 hover:bg-[#8ec2d8] cursor-pointer text-[13px] text-[#0056b3] font-bold"
+                         onClick={() => {
+                           setIsBankModalOpen(true);
+                           setIsToDropdownOpen(false);
+                         }}
+                       >
+                         +Add "{toBankSearch}"
+                       </div>
+                     )}
+                   </div>
+                 )}
               </div>
               <div className="border-r border-gray-200 p-1 flex items-center">
                 <input 
@@ -373,6 +433,13 @@ export function BankLedger() {
         </div>
 
       </div>
+
+      <CashBankMasterModal 
+        isOpen={isBankModalOpen} 
+        onClose={() => setIsBankModalOpen(false)} 
+        initialBookName={toBankSearch}
+        onSuccess={handleToBankAdded}
+      />
     </div>
   );
 }

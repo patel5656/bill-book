@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
 import apiClient from '../api/apiClient';
-import { ProductMasterModal } from '../components/ProductMasterModal';
+import { ItemMasterModal } from '../components/ItemMasterModal';
 import { ProductSelectDropdown } from '../components/ProductSelectDropdown';
 import { ImportInvoiceAIModal } from '../components/ImportInvoiceAIModal';
 
@@ -144,6 +144,9 @@ export function PurchaseInvoice() {
     disc2: "",
     disc2Type: '%',
     imei: "",
+    ram: "",
+    storage: "",
+    color: "",
     amount: 0,
     taxRate: 0
   });
@@ -428,7 +431,10 @@ export function PurchaseInvoice() {
         cgst: Number(r.cgst) || 0,
         sgst: Number(r.sgst) || 0,
         igst: Number(r.igst) || 0,
-        imei: r.imei
+        imei: r.imei,
+        ram: r.ram,
+        storage: r.storage,
+        color: r.color
       }))
     };
 
@@ -497,7 +503,10 @@ export function PurchaseInvoice() {
         cgst: Number(r.cgst) || 0,
         sgst: Number(r.sgst) || 0,
         igst: Number(r.igst) || 0,
-        imei: r.imei
+        imei: r.imei,
+        ram: r.ram,
+        storage: r.storage,
+        color: r.color
       }))
     };
 
@@ -715,7 +724,7 @@ export function PurchaseInvoice() {
               </div>
               {settings.showDiscount && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center text-blue-300 hover:bg-gray-700 transition-colors">DISC 1</div>}
               {settings.showDiscount2 && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center text-blue-300 hover:bg-gray-700 transition-colors">DISC 2</div>}
-              {settings.showIMEI && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center text-purple-300 hover:bg-gray-700 transition-colors">IMEI</div>}
+              {settings.showIMEI && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center text-purple-300 hover:bg-gray-700 transition-colors leading-tight"><span>IMEI /</span><span>SPECS</span></div>}
               <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">AMOUNT</div>
               <div className="py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">ACTION</div>
             </div>
@@ -901,8 +910,35 @@ export function PurchaseInvoice() {
                 )}
 
                 {settings.showIMEI && (
-                  <div className="border-r border-gray-200 p-1 flex items-center justify-center">
-                      <input type="text" placeholder="IMEI..." value={row.imei || ''} onChange={(e) => updateRow(idx, 'imei', e.target.value)} className="w-full h-full border border-purple-200 bg-purple-50 rounded-[3px] px-1 text-[11px] outline-none text-purple-800" />
+                  <div className="border-r border-gray-200 p-1 flex flex-col gap-1 justify-center">
+                      <input 
+                        type="text"
+                        placeholder="IMEI..."
+                        value={row.imei || ''}
+                        onChange={(e) => updateRow(idx, 'imei', e.target.value)}
+                        className="w-full border border-purple-200 bg-purple-50 rounded-[3px] px-1 py-0.5 text-[10px] outline-none text-purple-800 font-bold"
+                      />
+                      <input 
+                        type="text"
+                        placeholder="RAM..."
+                        value={row.ram || ''}
+                        onChange={(e) => updateRow(idx, 'ram', e.target.value)}
+                        className="w-full border border-gray-200 bg-white rounded-[3px] px-1 py-0.5 text-[10px] outline-none text-gray-800"
+                      />
+                      <input 
+                        type="text"
+                        placeholder="Storage..."
+                        value={row.storage || ''}
+                        onChange={(e) => updateRow(idx, 'storage', e.target.value)}
+                        className="w-full border border-gray-200 bg-white rounded-[3px] px-1 py-0.5 text-[10px] outline-none text-gray-800"
+                      />
+                      <input 
+                        type="text"
+                        placeholder="Color..."
+                        value={row.color || ''}
+                        onChange={(e) => updateRow(idx, 'color', e.target.value)}
+                        className="w-full border border-gray-200 bg-white rounded-[3px] px-1 py-0.5 text-[10px] outline-none text-gray-800"
+                      />
                   </div>
                 )}
 
@@ -1090,12 +1126,12 @@ export function PurchaseInvoice() {
         </div>
       </div>
 
-      {/* Product Master Modal */}
-      <ProductMasterModal 
+      {/* Item Master Modal */}
+      <ItemMasterModal 
         isOpen={isProductModalOpen} 
         onClose={() => { setIsProductModalOpen(false); setEditingProduct(null); }}
-        editProduct={editingProduct}
-        onSubmit={(newProduct) => {
+        editData={editingProduct}
+        onSave={(newProduct) => {
           fetchData(); // Refresh products list
         }}
       />

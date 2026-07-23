@@ -939,25 +939,28 @@ function GodownTransferForm({ onCancel, onSave }) {
                 .filter(p => !productName || p.name.toLowerCase().includes(productName.toLowerCase()) || p.sku?.toLowerCase().includes(productName.toLowerCase()))
                 .slice(0, productName ? 20 : 8)
                 .map(p => (
-                  <div key={p.id} className="grid grid-cols-[1fr_90px_140px] px-5 py-3 border-b border-gray-100 hover:bg-blue-50/40 cursor-pointer transition-colors">
+                  <div 
+                    key={p.id} 
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      const alreadyAdded = items.find(i => i.name.toLowerCase() === p.name.toLowerCase());
+                      if (alreadyAdded) {
+                        setItems(prev => prev.map(i => i.name.toLowerCase() === p.name.toLowerCase() ? { ...i, qty: String(parseInt(i.qty || 0) + 1) } : i));
+                      } else {
+                        setItems(prev => [...prev, { id: Date.now(), name: p.name, stock: p.stock, qty: '1', unit: p.baseUnit || 'PCS', sku: p.sku, sale: p.sale || p.price }]);
+                      }
+                      setProductName('');
+                      setSearchFocused(false);
+                    }}
+                    className="grid grid-cols-[1fr_90px_140px] px-5 py-3 border-b border-gray-100 hover:bg-blue-50/40 cursor-pointer transition-colors"
+                  >
                     <div>
                       <div className="text-[13px] font-semibold text-gray-800">{p.name}</div>
-                      <div className="text-[11px] text-gray-400 mt-0.5">SKU: {p.sku} · <span className="text-blue-500 font-semibold">₹{p.sale}/Unit</span></div>
+                      <div className="text-[11px] text-gray-400 mt-0.5">SKU: {p.sku} · <span className="text-blue-500 font-semibold">₹{p.sale || p.price || 0}/Unit</span></div>
                     </div>
                     <div className="text-[13px] font-semibold text-gray-700 flex items-center justify-center">{p.stock}</div>
                     <div className="flex items-center justify-center">
                       <button
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          const alreadyAdded = items.find(i => i.name.toLowerCase() === p.name.toLowerCase());
-                          if (alreadyAdded) {
-                            setItems(prev => prev.map(i => i.name.toLowerCase() === p.name.toLowerCase() ? { ...i, qty: String(parseInt(i.qty || 0) + 1) } : i));
-                          } else {
-                            setItems(prev => [...prev, { id: Date.now(), name: p.name, stock: p.stock, qty: '1', unit: p.baseUnit || 'PCS' }]);
-                          }
-                          setProductName('');
-                          setSearchFocused(false);
-                        }}
                         className="bg-blue-600 hover:bg-blue-700 text-white text-[11px] px-3 py-1 rounded-lg font-semibold transition-colors"
                       >
                         + Add
@@ -976,7 +979,8 @@ function GodownTransferForm({ onCancel, onSave }) {
                   <div>
                     <div className="text-[13px] font-semibold text-gray-800">{item.name}</div>
                     <div className="text-[11px] text-gray-400 mt-0.5">
-                      {item.unit && <span className="text-blue-500 font-semibold">{item.unit}</span>}
+                      {item.sku && <span>SKU: {item.sku} · </span>}
+                      <span className="text-blue-500 font-semibold">₹{item.sale || 0} / {item.unit || 'Unit'}</span>
                     </div>
                   </div>
                 </div>
@@ -1012,10 +1016,7 @@ function GodownTransferForm({ onCancel, onSave }) {
             <div className="text-right">
               <div className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Total Valuation</div>
               <div className="text-[15px] font-bold text-blue-600 mt-0.5">
-                ₹{items.reduce((a, i) => {
-                  const p = products.find(pr => pr.name.toLowerCase() === i.name.toLowerCase());
-                  return a + (parseInt(i.qty || 0) * (p?.sale || 0));
-                }, 0)}
+                ₹{items.reduce((a, i) => a + (parseInt(i.qty || 0) * (i.sale || 0)), 0)}
               </div>
             </div>
           </div>

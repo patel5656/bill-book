@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import apiClient from '../api/apiClient';
 
 export function PublicBillPage() {
   const { invoiceNo } = useParams();
@@ -7,13 +8,11 @@ export function PublicBillPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Get backend URL from env or default
-  const BACKEND_URL = import.meta.env.VITE_API_URL?.replace('/api/v1', '') || 'http://localhost:5000';
-
   useEffect(() => {
     const fetchBill = async () => {
       try {
-        const res = await fetch(`${BACKEND_URL}/api/v1/public/bill/${invoiceNo}`);
+        const baseUrl = apiClient.defaults.baseURL || 'http://localhost:5000/api/v1';
+        const res = await fetch(`${baseUrl}/public/bill/${invoiceNo}`);
         const data = await res.json();
         if (data.success) {
           setInvoice(data.data);

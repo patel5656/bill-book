@@ -10,7 +10,7 @@ import {
   Calendar,
   ShoppingCart,
   Coins,
-  BadgeDollarSign,
+  IndianRupee,
   Calculator,
   Info,
   ArrowDownToLine,
@@ -336,7 +336,7 @@ export function Purchase() {
                 {/* Credit Sales */}
                 <div className="bg-[#dc3545] rounded-[4px] p-2 text-white flex flex-col justify-center shadow-sm">
                   <div className="flex items-center gap-1.5 mb-1">
-                    <BadgeDollarSign className="w-4 h-4" strokeWidth={3} />
+                    <IndianRupee className="w-4 h-4" strokeWidth={3} />
                     <span className="font-bold text-[13px]">Credit Sales</span>
                   </div>
                   <span className="text-[18px] font-bold leading-none">{formatAmount(collectionData.creditSales)}</span>

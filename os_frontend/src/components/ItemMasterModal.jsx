@@ -9,6 +9,7 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
   const [name, setName] = useState('');
   const [sku, setSku] = useState('');
   const [category, setCategory] = useState('');
+  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
   const [brand, setBrand] = useState('');
   const [mrp, setMrp] = useState('');
   const [price, setPrice] = useState('');
@@ -564,17 +565,44 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4 border-b border-gray-100 pb-5">
                 <div className="flex flex-col gap-1 w-full">
                   <label className="text-[13px] font-bold text-gray-800">Category</label>
-                  <select
-                    id="item_category_input"
-                    value={category}
-                    onChange={e => setCategory(e.target.value)}
-                    className="w-full border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] outline-none focus:border-[#4F46E5] text-gray-800 bg-white"
-                  >
-                    <option value="">Select Category</option>
-                    {categoriesList.map(cat => (
-                      <option key={cat.id} value={cat.name}>{cat.name}</option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <input
+                      id="item_category_input"
+                      value={category}
+                      onChange={e => {
+                         setCategory(e.target.value);
+                         setShowCategoryDropdown(true);
+                      }}
+                      onFocus={() => setShowCategoryDropdown(true)}
+                      onBlur={() => setTimeout(() => setShowCategoryDropdown(false), 200)}
+                      placeholder="Select or enter category"
+                      className="w-full border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] outline-none focus:border-[#4F46E5] text-gray-800 bg-white"
+                      autoComplete="off"
+                    />
+                    {showCategoryDropdown && (
+                      <div className="absolute top-full left-0 w-full bg-white border border-gray-300 shadow-lg z-50 rounded-b-[4px] max-h-[200px] overflow-y-auto custom-scrollbar">
+                        {categoriesList
+                          .filter(cat => cat.name.toLowerCase().includes(category.toLowerCase()))
+                          .map(cat => (
+                            <div
+                              key={cat.id}
+                              onMouseDown={() => {
+                                setCategory(cat.name);
+                                setShowCategoryDropdown(false);
+                              }}
+                              className="px-3 py-2 hover:bg-indigo-50 cursor-pointer border-b border-gray-100 last:border-0 text-[13px] text-gray-800 font-medium"
+                            >
+                              {cat.name}
+                            </div>
+                        ))}
+                        {categoriesList.filter(cat => cat.name.toLowerCase().includes(category.toLowerCase())).length === 0 && (
+                          <div className="px-3 py-2 text-[12px] text-gray-500 italic">
+                            Press enter to use "{category}"
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <div className="flex flex-col gap-1 w-full">
                   <label className="text-[13px] font-bold text-gray-800">Brand</label>
