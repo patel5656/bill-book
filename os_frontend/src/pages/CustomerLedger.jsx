@@ -75,7 +75,48 @@ export function CustomerLedger() {
     }
   };
 
-  
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const listRef = useRef(null);
+
+  const filteredCustomers = customers.filter(c => c.name.toLowerCase().includes(customerSearch.toLowerCase()));
+
+  useEffect(() => {
+    setHighlightedIndex(filteredCustomers.length > 0 ? 0 : -1);
+  }, [customerSearch, customers]);
+
+  useEffect(() => {
+    if (highlightedIndex >= 0 && listRef.current) {
+      const child = listRef.current.children[highlightedIndex];
+      if (child) {
+        child.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+  }, [highlightedIndex]);
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setIsDropdownOpen(true);
+      setHighlightedIndex(prev => {
+        const next = prev + 1;
+        return next >= filteredCustomers.length ? 0 : next;
+      });
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setIsDropdownOpen(true);
+      setHighlightedIndex(prev => {
+        const next = prev - 1;
+        return next < 0 ? filteredCustomers.length - 1 : next;
+      });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (highlightedIndex >= 0 && highlightedIndex < filteredCustomers.length) {
+        handleSelectCustomer(filteredCustomers[highlightedIndex]);
+      }
+    } else if (e.key === 'Escape') {
+      setIsDropdownOpen(false);
+    }
+  };
   useEffect(() => {
     fetchCustomers();
     const handleClickOutside = (event) => {
@@ -308,6 +349,7 @@ export function CustomerLedger() {
                             setCustomerSearch(e.target.value);
                             setIsDropdownOpen(true);
                           }}
+                          onKeyDown={handleKeyDown}
                           placeholder="Select Name"
                           className="w-full bg-[#add8e6] border border-[#add8e6] text-[#0056b3] placeholder-[#0056b3] rounded-[3px] px-3 py-1.5 pr-10 text-[14px] outline-none font-medium cursor-pointer"
                         />
@@ -333,23 +375,30 @@ export function CustomerLedger() {
                     </div>
                     
                     {isDropdownOpen && (
-                      <div className="absolute top-full left-0 w-full mt-0.5 bg-white border border-gray-300 rounded-[3px] shadow-xl z-50 max-h-[300px] overflow-y-auto">
-                        {customers.filter(c => c.name.toLowerCase().includes(customerSearch.toLowerCase())).map((c, index) => (
-                          <div 
-                            key={c.id} 
-                            onClick={() => handleSelectCustomer(c)}
-                            className={`p-2 border-b border-gray-200 hover:bg-[#add8e6] cursor-pointer flex justify-between ${selectedCustomer?.id === c.id ? 'bg-[#add8e6]' : 'bg-white'}`}
-                          >
-                            <div className="flex flex-col">
-                              <span className="font-bold text-[13px] text-gray-900">{c.name}</span>
-                              <span className="text-[11px] text-gray-800 font-medium mt-0.5">{c.city || ''} {c.mobile ? `Mobile: ${c.mobile}` : ''}</span>
+                      <div ref={listRef} className="absolute top-full left-0 w-full mt-0.5 bg-white border border-gray-300 rounded-[3px] shadow-xl z-50 max-h-[300px] overflow-y-auto">
+                        {filteredCustomers.map((c, index) => {
+                          const isHighlighted = index === highlightedIndex;
+                          return (
+                            <div 
+                              key={c.id} 
+                              onClick={() => handleSelectCustomer(c)}
+                              className={`p-2 border-b transition-colors cursor-pointer flex justify-between ${
+                                isHighlighted 
+                                  ? 'bg-indigo-50 border-indigo-200 ring-2 ring-indigo-500/10' 
+                                  : (selectedCustomer?.id === c.id ? 'bg-[#add8e6] border-gray-200' : 'bg-white border-gray-150')
+                              } hover:bg-indigo-50/50`}
+                            >
+                              <div className="flex flex-col">
+                                <span className="font-bold text-[13px] text-gray-900">{c.name}</span>
+                                <span className="text-[11px] text-gray-800 font-medium mt-0.5">{c.city || ''} {c.mobile ? `Mobile: ${c.mobile}` : ''}</span>
+                              </div>
+                              <div className="flex flex-col items-end justify-between">
+                                <span className="text-[13px] text-gray-800 font-medium">₹{(c.balance || 0).toLocaleString()}</span>
+                              </div>
                             </div>
-                            <div className="flex flex-col items-end justify-between">
-                              <span className="text-[13px] text-gray-800 font-medium">₹{(c.balance || 0).toLocaleString()}</span>
-                            </div>
-                          </div>
-                        ))}
-                        {customers.filter(c => c.name.toLowerCase().includes(customerSearch.toLowerCase())).length === 0 && (
+                          );
+                        })}
+                        {filteredCustomers.length === 0 && (
                           <div className="p-3 text-center text-[12px] text-gray-500">No customers found</div>
                         )}
                       </div>

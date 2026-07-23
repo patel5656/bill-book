@@ -192,7 +192,23 @@ export function SalesInvoice() {
   }, [isWholesale]);
 
   const handleProductSelect = (index, productId) => {
-    if (!productId) return;
+    if (!productId) {
+      const newRows = [...rows];
+      newRows[index] = {
+        ...newRows[index],
+        productId: "",
+        productCode: "",
+        mrp: 0,
+        price: 0,
+        taxRate: 0,
+        hsn: "",
+        unit: "",
+        primaryOpeningQty: "",
+        secOpeningQty: ""
+      };
+      setRows(newRows);
+      return;
+    }
     const product = products.find(p => p.id === parseInt(productId));
     if (!product) return;
 
@@ -269,13 +285,48 @@ export function SalesInvoice() {
 
   const calculatedRows = rows.map(row => {
     const pPrice = Number(row.price) || 0;
-    const pQty = Number(row.qty) || 0;
     const pFree = Number(row.freeQty) || 0;
     
+    // Find matching product to get conversion rate
+    const product = products.find(p => p.id === parseInt(row.productId));
+    const rate = product?.conversionRate || 1;
+
+    const priQty = settings.primaryOpeningQty ? (Number(row.primaryOpeningQty) || 0) : 0;
+    const secQty = settings.secOpeningQty ? (Number(row.secOpeningQty) || 0) : 0;
+
+    const isPriEmpty = row.primaryOpeningQty === undefined || row.primaryOpeningQty === "";
+    const isSecEmpty = row.secOpeningQty === undefined || row.secOpeningQty === "";
+
+    let calculatedQty = 0;
+    if ((!settings.primaryOpeningQty || isPriEmpty) && (!settings.secOpeningQty || isSecEmpty)) {
+      calculatedQty = Number(row.qty) || 0;
+    } else {
+      if (product?.baseUnit && product?.salesUnit && rate > 1) {
+        calculatedQty = priQty * rate + secQty;
+      } else {
+        calculatedQty = settings.primaryOpeningQty ? priQty : secQty;
+      }
+    }
+
+    const pQty = calculatedQty;
     totalQty += pQty + pFree;
     
     const rowBaseAmount = pQty * pPrice;
     baseAmount += rowBaseAmount;
+
+    // Determine unit representation based on settings toggles
+    let displayUnit = row.unit || '';
+    if (product) {
+      const pUnit = product.baseUnit || '';
+      const sUnit = product.salesUnit || '';
+      if (settings.primaryOpeningQty && settings.secOpeningQty) {
+        displayUnit = pUnit && sUnit ? `${pUnit} = ${sUnit}` : (pUnit || sUnit || '');
+      } else if (settings.primaryOpeningQty) {
+        displayUnit = pUnit || '';
+      } else if (settings.secOpeningQty) {
+        displayUnit = sUnit || '';
+      }
+    }
 
     let d1Amt = row.disc1Type === '%' ? rowBaseAmount * ((Number(row.disc1) || 0) / 100) : (Number(row.disc1) || 0);
     const afterD1 = Math.max(0, rowBaseAmount - d1Amt);
@@ -302,7 +353,7 @@ export function SalesInvoice() {
     totalSgst += sgst;
     totalIgst += igst;
 
-    return { ...row, amount, gstRate, gstAmount, cgst, sgst, igst };
+    return { ...row, qty: pQty, displayUnit, amount, gstRate, gstAmount, cgst, sgst, igst };
   });
 
   const effectiveDiscPercent = baseAmount > 0 ? ((totalRowDiscount / baseAmount) * 100).toFixed(2) : 0;
@@ -382,7 +433,7 @@ export function SalesInvoice() {
       items: validRows.map(r => ({
         productId: Number(r.productId),
         productCode: r.productCode,
-        unit: r.unit,
+        unit: r.displayUnit || r.unit,
         batchNo: r.batchNo,
         mfgDate: r.mfgDate,
         expDate: r.expDate,
@@ -801,8 +852,25 @@ export function SalesInvoice() {
                   </div>
                 )}
                 {settings.showCompany && (
-                  <div className="border-r border-gray-200 p-1 flex relative">
-                    <input list="brand-options" type="text" value={row.brandName || ''} onChange={(e) => updateRow(idx, 'brandName', e.target.value)} placeholder="Enter Brand Name" className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none" />
+                  <div className="border-r border-gray-200 p-1 flex relative items-center">
+                    <input 
+                      list="brand-options" 
+                      type="text" 
+                      value={row.brandName || ''} 
+                      onChange={(e) => updateRow(idx, 'brandName', e.target.value)} 
+                      placeholder="Enter Brand Name" 
+                      className="w-full h-full border border-gray-200 rounded-[3px] pl-1 pr-6 text-[12px] outline-none" 
+                    />
+                    {row.brandName && (
+                      <button
+                        type="button"
+                        onClick={() => updateRow(idx, 'brandName', '')}
+                        className="absolute right-2 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
+                        title="Clear Brand"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 )}
                 <div className="border-r border-gray-200 p-1 flex relative min-w-0">
@@ -870,10 +938,11 @@ export function SalesInvoice() {
                   <div className="border-r border-gray-200 p-1 flex items-center justify-center relative">
                     <input 
                       type="text" 
-                      value={row.unit || ''} 
+                      value={row.displayUnit || row.unit || ''} 
                       onChange={(e) => updateRow(idx, 'unit', e.target.value)} 
                       placeholder="Unit"
-                      className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center bg-white"
+                      className={`w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center ${row.productId ? 'bg-gray-50 text-gray-700 font-bold select-none cursor-not-allowed' : 'bg-white'}`}
+                      readOnly={!!row.productId}
                     />
                   </div>
                 )}

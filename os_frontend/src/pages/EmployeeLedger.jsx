@@ -44,6 +44,49 @@ export function EmployeeLedger() {
     }
     return dateString;
   };
+
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const listRef = useRef(null);
+
+  const filteredEmployees = employees.filter(emp => emp.employeeName.toLowerCase().includes(employeeSearch.toLowerCase()));
+
+  useEffect(() => {
+    setHighlightedIndex(filteredEmployees.length > 0 ? 0 : -1);
+  }, [employeeSearch, employees]);
+
+  useEffect(() => {
+    if (highlightedIndex >= 0 && listRef.current) {
+      const child = listRef.current.children[highlightedIndex];
+      if (child) {
+        child.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+  }, [highlightedIndex]);
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setIsDropdownOpen(true);
+      setHighlightedIndex(prev => {
+        const next = prev + 1;
+        return next >= filteredEmployees.length ? 0 : next;
+      });
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setIsDropdownOpen(true);
+      setHighlightedIndex(prev => {
+        const next = prev - 1;
+        return next < 0 ? filteredEmployees.length - 1 : next;
+      });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (highlightedIndex >= 0 && highlightedIndex < filteredEmployees.length) {
+        handleSelectEmployee(filteredEmployees[highlightedIndex]);
+      }
+    } else if (e.key === 'Escape') {
+      setIsDropdownOpen(false);
+    }
+  };
   
   useEffect(() => {
     fetchEmployees();
@@ -270,6 +313,7 @@ export function EmployeeLedger() {
                      setEmployeeSearch(e.target.value);
                      setIsDropdownOpen(true);
                    }}
+                   onKeyDown={handleKeyDown}
                    placeholder="Select Name"
                    className="w-full bg-[#add8e6] border border-[#add8e6] text-[#0056b3] placeholder-[#0056b3] rounded-[3px] px-3 py-1.5 pr-10 text-[14px] outline-none font-medium cursor-pointer"
                  />
@@ -280,27 +324,34 @@ export function EmployeeLedger() {
                </div>
                
                {isDropdownOpen && (
-                 <div className="absolute top-full left-0 w-full mt-0.5 bg-white border border-gray-300 rounded-[3px] shadow-xl z-50 max-h-[300px] overflow-y-auto">
-                   {employees.filter(emp => emp.name.toLowerCase().includes(employeeSearch.toLowerCase())).map((emp, index) => (
-                     <div 
-                       key={emp.id} 
-                       onClick={() => handleSelectEmployee(emp)}
-                       className={`p-2 border-b border-gray-200 hover:bg-[#add8e6] cursor-pointer flex justify-between ${selectedEmployee?.id === emp.id ? 'bg-[#add8e6]' : 'bg-white'}`}
-                     >
-                       <div className="flex flex-col">
-                         <span className="font-bold text-[13px] text-gray-900">{emp.name}</span>
-                         <span className="text-[11px] text-gray-800 font-medium mt-0.5">{emp.city || ''} {emp.mobile ? `Mobile: ${emp.mobile}` : ''}</span>
-                       </div>
-                       <div className="flex flex-col items-end justify-between">
-                         <span className="text-[13px] text-gray-800 font-medium">₹{(emp.balance || 0).toLocaleString()}</span>
-                         <div className="flex gap-2 mt-1">
-                           <Edit2 className="w-3.5 h-3.5 text-[#4F46E5] hover:text-cyan-700" onClick={(e) => handleEditEmployee(e, emp)} />
-                           <Trash2 className="w-3.5 h-3.5 text-[#dc3545] hover:text-red-700" onClick={(e) => handleDeleteEmployee(e, emp.id)} />
+                 <div ref={listRef} className="absolute top-full left-0 w-full mt-0.5 bg-white border border-gray-300 rounded-[3px] shadow-xl z-50 max-h-[300px] overflow-y-auto">
+                   {filteredEmployees.map((emp, index) => {
+                     const isHighlighted = index === highlightedIndex;
+                     return (
+                       <div 
+                         key={emp.id} 
+                         onClick={() => handleSelectEmployee(emp)}
+                         className={`p-2 border-b transition-colors cursor-pointer flex justify-between ${
+                           isHighlighted 
+                             ? 'bg-indigo-50 border-indigo-200 ring-2 ring-indigo-500/10' 
+                             : (selectedEmployee?.id === emp.id ? 'bg-[#add8e6] border-gray-200' : 'bg-white border-gray-150')
+                         } hover:bg-indigo-50/50`}
+                       >
+                         <div className="flex flex-col">
+                           <span className="font-bold text-[13px] text-gray-900">{emp.name}</span>
+                           <span className="text-[11px] text-gray-800 font-medium mt-0.5">{emp.city || ''} {emp.mobile ? `Mobile: ${emp.mobile}` : ''}</span>
+                         </div>
+                         <div className="flex flex-col items-end justify-between">
+                           <span className="text-[13px] text-gray-800 font-medium">₹{(emp.balance || 0).toLocaleString()}</span>
+                           <div className="flex gap-2 mt-1">
+                             <Edit2 className="w-3.5 h-3.5 text-[#4F46E5] hover:text-cyan-700" onClick={(e) => handleEditEmployee(e, emp)} />
+                             <Trash2 className="w-3.5 h-3.5 text-[#dc3545] hover:text-red-700" onClick={(e) => handleDeleteEmployee(e, emp.id)} />
+                           </div>
                          </div>
                        </div>
-                     </div>
-                   ))}
-                   {employees.filter(emp => emp.name.toLowerCase().includes(employeeSearch.toLowerCase())).length === 0 && (
+                     );
+                   })}
+                   {filteredEmployees.length === 0 && (
                      <div className="p-3 text-center text-[12px] text-gray-500">No employees found</div>
                    )}
                  </div>

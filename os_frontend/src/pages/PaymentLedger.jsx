@@ -32,6 +32,49 @@ export function PaymentLedger() {
     }
     return dateString;
   };
+
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const listRef = useRef(null);
+
+  const filteredParties = parties.filter(p => p.partyName.toLowerCase().includes(searchQuery.toLowerCase()));
+
+  useEffect(() => {
+    setHighlightedIndex(filteredParties.length > 0 ? 0 : -1);
+  }, [searchQuery, parties]);
+
+  useEffect(() => {
+    if (highlightedIndex >= 0 && listRef.current) {
+      const child = listRef.current.children[highlightedIndex];
+      if (child) {
+        child.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+  }, [highlightedIndex]);
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setIsDropdownOpen(true);
+      setHighlightedIndex(prev => {
+        const next = prev + 1;
+        return next >= filteredParties.length ? 0 : next;
+      });
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setIsDropdownOpen(true);
+      setHighlightedIndex(prev => {
+        const next = prev - 1;
+        return next < 0 ? filteredParties.length - 1 : next;
+      });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (highlightedIndex >= 0 && highlightedIndex < filteredParties.length) {
+        handleSelectParty(filteredParties[highlightedIndex]);
+      }
+    } else if (e.key === 'Escape') {
+      setIsDropdownOpen(false);
+    }
+  };
   
   useEffect(() => {
     fetchParties();
@@ -188,6 +231,7 @@ export function PaymentLedger() {
                      setSearchQuery(e.target.value);
                      setIsDropdownOpen(true);
                    }}
+                   onKeyDown={handleKeyDown}
                    placeholder="Select Name"
                    className="w-full bg-[#add8e6] border border-[#add8e6] text-[#0056b3] placeholder-[#0056b3] rounded-[3px] px-3 py-1.5 pr-10 text-[14px] outline-none font-medium cursor-pointer"
                  />
@@ -198,27 +242,34 @@ export function PaymentLedger() {
                </div>
                
                {isDropdownOpen && (
-                 <div className="absolute top-full left-0 w-full mt-0.5 bg-white border border-gray-300 rounded-[3px] shadow-xl z-50 max-h-[300px] overflow-y-auto">
-                   {parties.filter(p => p.partyName.toLowerCase().includes(searchQuery.toLowerCase())).map((p) => (
-                     <div 
-                       key={p.id} 
-                       onClick={() => handleSelectParty(p)}
-                       className={`p-2 border-b border-gray-200 hover:bg-[#add8e6] cursor-pointer flex justify-between ${selectedParty?.id === p.id ? 'bg-[#add8e6]' : 'bg-white'}`}
-                     >
-                       <div className="flex flex-col">
-                         <span className="font-bold text-[13px] text-gray-900">{p.partyName}</span>
-                         <span className="text-[11px] text-gray-800 font-medium mt-0.5">{p.city || ''} {p.mobileNumber ? `Mobile: ${p.mobileNumber}` : ''}</span>
-                       </div>
-                       <div className="flex flex-col items-end justify-between">
-                         <span className="text-[13px] text-gray-800 font-medium">₹{(p.balance || 0).toLocaleString()}</span>
-                         <div className="flex gap-2 mt-1">
-                           <Edit2 className="w-3.5 h-3.5 text-[#4F46E5] hover:text-cyan-700" onClick={(e) => handleEditParty(e, p.partyName)} />
-                           <Trash2 className="w-3.5 h-3.5 text-[#dc3545] hover:text-red-700" onClick={(e) => handleDeleteParty(e, p.id)} />
+                 <div ref={listRef} className="absolute top-full left-0 w-full mt-0.5 bg-white border border-gray-300 rounded-[3px] shadow-xl z-50 max-h-[300px] overflow-y-auto">
+                   {filteredParties.map((p, index) => {
+                     const isHighlighted = index === highlightedIndex;
+                     return (
+                       <div 
+                         key={p.id} 
+                         onClick={() => handleSelectParty(p)}
+                         className={`p-2 border-b transition-colors cursor-pointer flex justify-between ${
+                           isHighlighted 
+                             ? 'bg-indigo-50 border-indigo-200 ring-2 ring-indigo-500/10' 
+                             : (selectedParty?.id === p.id ? 'bg-[#add8e6] border-gray-200' : 'bg-white border-gray-150')
+                         } hover:bg-indigo-50/50`}
+                       >
+                         <div className="flex flex-col">
+                           <span className="font-bold text-[13px] text-gray-900">{p.partyName}</span>
+                           <span className="text-[11px] text-gray-800 font-medium mt-0.5">{p.city || ''} {p.mobileNumber ? `Mobile: ${p.mobileNumber}` : ''}</span>
+                         </div>
+                         <div className="flex flex-col items-end justify-between">
+                           <span className="text-[13px] text-gray-800 font-medium">₹{(p.balance || 0).toLocaleString()}</span>
+                           <div className="flex gap-2 mt-1">
+                             <Edit2 className="w-3.5 h-3.5 text-[#4F46E5] hover:text-cyan-700" onClick={(e) => handleEditParty(e, p.partyName)} />
+                             <Trash2 className="w-3.5 h-3.5 text-[#dc3545] hover:text-red-700" onClick={(e) => handleDeleteParty(e, p.id)} />
+                           </div>
                          </div>
                        </div>
-                     </div>
-                   ))}
-                   {parties.filter(p => p.partyName.toLowerCase().includes(searchQuery.toLowerCase())).length === 0 && (
+                     );
+                   })}
+                   {filteredParties.length === 0 && (
                      <div className="p-3 text-center text-[12px] text-gray-500">No parties found</div>
                    )}
                  </div>

@@ -558,7 +558,7 @@ function GodownTransferList({ transfers, warehouses, warehouseMap, onCreate, onV
 
   return (
     <div className="bg-[#f8fafc] min-h-[calc(100vh-45px)] p-6">
-      <div className="max-w-[1200px] mx-auto">
+      <div className="mx-auto">
         {/* Header */}
         <div className="flex justify-between items-start mb-8">
           <div>
@@ -774,8 +774,12 @@ function GodownTransferForm({ onCancel, onSave }) {
 
   useEffect(() => {
     apiClient.get("/warehouses").then((res) => { if (res.data.data) setWarehouses(res.data.data); });
-    apiClient.get("/products?limit=100").then((res) => { if (res.data.data) setProducts(res.data.data); });
   }, []);
+
+  useEffect(() => {
+    const url = sourceWarehouse ? `/products?limit=100&warehouseId=${sourceWarehouse}` : "/products?limit=100";
+    apiClient.get(url).then((res) => { if (res.data.data) setProducts(res.data.data); });
+  }, [sourceWarehouse]);
 
   const handleAddItem = () => {
     if (productName && transferQty) {

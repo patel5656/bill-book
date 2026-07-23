@@ -550,13 +550,14 @@ export function PosBilling() {
 
           {/* Cart Table */}
           <div className="flex-1 overflow-y-auto">
-            <div className="bg-[#343a40] text-white grid grid-cols-[50px_1fr_80px_90px_70px_100px_90px_50px] text-center sticky top-0 z-10">
+            <div className="bg-[#343a40] text-white grid grid-cols-[50px_1fr_80px_90px_70px_100px_100px_90px_50px] text-center sticky top-0 z-10">
               <div className="py-2 text-[12px] font-bold">S.NO</div>
               <div className="py-2 text-[12px] font-bold text-left px-2">PRODUCT NAME</div>
               <div className="py-2 text-[12px] font-bold">MRP</div>
               <div className="py-2 text-[12px] font-bold">PRICE</div>
               <div className="py-2 text-[12px] font-bold">DISC(%)</div>
               <div className="py-2 text-[12px] font-bold">QTY</div>
+              <div className="py-2 text-[12px] font-bold">ROYALTY POINT</div>
               <div className="py-2 text-[12px] font-bold">TOTAL</div>
               <div className="py-2 text-[12px] font-bold">ACTION</div>
             </div>
@@ -569,7 +570,7 @@ export function PosBilling() {
             ) : (
               <div className="flex flex-col">
                 {cart.map((item, index) => (
-                  <div key={item.id} className="grid grid-cols-[50px_1fr_80px_90px_70px_100px_90px_50px] text-center border-b border-gray-200 bg-white items-center hover:bg-gray-50">
+                  <div key={item.id} className="grid grid-cols-[50px_1fr_80px_90px_70px_100px_100px_90px_50px] text-center border-b border-gray-200 bg-white items-center hover:bg-gray-50">
                     <div className="py-2 text-[13px] font-bold text-gray-600">{index + 1}</div>
                     <div className="py-2 text-[13px] font-bold text-left px-2 text-gray-800 line-clamp-1 flex flex-col justify-center relative group">
                       {item.name}
@@ -620,6 +621,7 @@ export function PosBilling() {
                         <button onClick={() => updateQty(item.id, item.qty + 1)} className="px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold">+</button>
                       </div>
                     </div>
+                    <div className="py-2 text-[13px] font-bold text-gray-700">{(item.creditSalePrice || 0) * item.qty}</div>
                     <div className="py-2 text-[14px] font-bold text-[#28a745]">₹{item.total.toFixed(2)}</div>
                     <div className="py-2 flex items-center justify-center">
                       <button onClick={() => removeItem(item.id)} className="text-red-500 hover:text-red-700 bg-red-50 p-1.5 rounded-full">

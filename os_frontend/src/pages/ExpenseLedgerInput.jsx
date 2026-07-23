@@ -40,6 +40,49 @@ export function ExpenseLedgerInput() {
     }
     return dateString;
   };
+
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const listRef = useRef(null);
+
+  const filteredExpenses = expenses.filter(exp => exp.name.toLowerCase().includes(expenseSearch.toLowerCase()));
+
+  useEffect(() => {
+    setHighlightedIndex(filteredExpenses.length > 0 ? 0 : -1);
+  }, [expenseSearch, expenses]);
+
+  useEffect(() => {
+    if (highlightedIndex >= 0 && listRef.current) {
+      const child = listRef.current.children[highlightedIndex];
+      if (child) {
+        child.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+  }, [highlightedIndex]);
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setIsDropdownOpen(true);
+      setHighlightedIndex(prev => {
+        const next = prev + 1;
+        return next >= filteredExpenses.length ? 0 : next;
+      });
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setIsDropdownOpen(true);
+      setHighlightedIndex(prev => {
+        const next = prev - 1;
+        return next < 0 ? filteredExpenses.length - 1 : next;
+      });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (highlightedIndex >= 0 && highlightedIndex < filteredExpenses.length) {
+        handleSelectExpense(filteredExpenses[highlightedIndex]);
+      }
+    } else if (e.key === 'Escape') {
+      setIsDropdownOpen(false);
+    }
+  };
   
   useEffect(() => {
     fetchExpenses();
@@ -200,49 +243,57 @@ export function ExpenseLedgerInput() {
                </div>
                
                <div className="relative w-full" ref={dropdownRef}>
-                 <div className="relative flex items-center cursor-pointer" onClick={() => setIsDropdownOpen(true)}>
-                   <input 
-                     type="text"
-                     value={expenseSearch}
-                     onChange={(e) => {
-                       setExpenseSearch(e.target.value);
-                       setIsDropdownOpen(true);
-                     }}
-                     placeholder="Select Name"
-                     className="w-full bg-[#add8e6] border border-[#add8e6] text-[#0056b3] placeholder-[#0056b3] rounded-[3px] px-3 py-1.5 pr-10 text-[14px] outline-none font-medium cursor-pointer"
-                   />
-                   <div className="absolute right-2 flex items-center gap-1.5 text-[#0056b3]">
-                     <X className="w-3 h-3 hover:text-gray-800 cursor-pointer" onClick={(e) => { e.stopPropagation(); setExpenseSearch(''); setSelectedExpense(null); setTransactions([]); localStorage.removeItem('expenseLedgerInputId'); }} />
-                     {isDropdownOpen ? <ChevronUp className="w-4 h-4 cursor-pointer hover:text-gray-800" /> : <ChevronDown className="w-4 h-4 cursor-pointer hover:text-gray-800" />}
-                   </div>
-                 </div>
-                 
-                 {isDropdownOpen && (
-                   <div className="absolute top-full left-0 w-full mt-0.5 bg-white border border-gray-300 rounded-[3px] shadow-xl z-50 max-h-[300px] overflow-y-auto">
-                     {expenses.filter(exp => exp.name.toLowerCase().includes(expenseSearch.toLowerCase())).map((exp) => (
-                       <div 
-                         key={exp.id} 
-                         onClick={() => handleSelectExpense(exp)}
-                         className={`p-2 border-b border-gray-200 hover:bg-[#add8e6] cursor-pointer flex justify-between ${selectedExpense?.id === exp.id ? 'bg-[#add8e6]' : 'bg-white'}`}
-                       >
-                         <div className="flex flex-col">
-                           <span className="font-bold text-[13px] text-gray-900">{exp.name}</span>
-                           <span className="text-[11px] text-gray-800 font-medium mt-0.5">{exp.head || ''}</span>
-                         </div>
-                         <div className="flex flex-col items-end justify-between">
-                           <span className="text-[13px] text-gray-800 font-medium">₹{(exp.balance || 0).toLocaleString()}</span>
-                           <div className="flex gap-2 mt-1">
-                             <Edit2 className="w-3.5 h-3.5 text-[#4F46E5] hover:text-cyan-700" onClick={(e) => handleEditExpense(e, exp.name)} />
-                             <Trash2 className="w-3.5 h-3.5 text-[#dc3545] hover:text-red-700" onClick={(e) => handleDeleteExpense(e, exp.id)} />
-                           </div>
-                         </div>
-                       </div>
-                     ))}
-                     {expenses.filter(exp => exp.name.toLowerCase().includes(expenseSearch.toLowerCase())).length === 0 && (
-                       <div className="p-3 text-center text-[12px] text-gray-500">No expenses found</div>
-                     )}
-                   </div>
-                 )}
+                <div className="relative flex items-center cursor-pointer" onClick={() => setIsDropdownOpen(true)}>
+                  <input 
+                    type="text"
+                    value={expenseSearch}
+                    onChange={(e) => {
+                      setExpenseSearch(e.target.value);
+                      setIsDropdownOpen(true);
+                    }}
+                    onKeyDown={handleKeyDown}
+                    placeholder="Select Name"
+                    className="w-full bg-[#add8e6] border border-[#add8e6] text-[#0056b3] placeholder-[#0056b3] rounded-[3px] px-3 py-1.5 pr-10 text-[14px] outline-none font-medium cursor-pointer"
+                  />
+                  <div className="absolute right-2 flex items-center gap-1.5 text-[#0056b3]">
+                    <X className="w-3 h-3 hover:text-gray-800 cursor-pointer" onClick={(e) => { e.stopPropagation(); setExpenseSearch(''); setSelectedExpense(null); setTransactions([]); localStorage.removeItem('expenseLedgerInputId'); }} />
+                    {isDropdownOpen ? <ChevronUp className="w-4 h-4 cursor-pointer hover:text-gray-800" /> : <ChevronDown className="w-4 h-4 cursor-pointer hover:text-gray-800" />}
+                  </div>
+                </div>
+                
+                {isDropdownOpen && (
+                  <div ref={listRef} className="absolute top-full left-0 w-full mt-0.5 bg-white border border-gray-300 rounded-[3px] shadow-xl z-50 max-h-[300px] overflow-y-auto">
+                    {filteredExpenses.map((exp, index) => {
+                      const isHighlighted = index === highlightedIndex;
+                      return (
+                        <div 
+                          key={exp.id} 
+                          onClick={() => handleSelectExpense(exp)}
+                          className={`p-2 border-b transition-colors cursor-pointer flex justify-between ${
+                            isHighlighted 
+                              ? 'bg-indigo-50 border-indigo-200 ring-2 ring-indigo-500/10' 
+                              : (selectedExpense?.id === exp.id ? 'bg-[#add8e6] border-gray-200' : 'bg-white border-gray-150')
+                          } hover:bg-indigo-50/50`}
+                        >
+                          <div className="flex flex-col">
+                            <span className="font-bold text-[13px] text-gray-900">{exp.name}</span>
+                            <span className="text-[11px] text-gray-800 font-medium mt-0.5">{exp.head || ''}</span>
+                          </div>
+                          <div className="flex flex-col items-end justify-between">
+                            <span className="text-[13px] text-gray-800 font-medium">₹{(exp.balance || 0).toLocaleString()}</span>
+                            <div className="flex gap-2 mt-1">
+                              <Edit2 className="w-3.5 h-3.5 text-[#4F46E5] hover:text-cyan-700" onClick={(e) => handleEditExpense(e, exp.name)} />
+                              <Trash2 className="w-3.5 h-3.5 text-[#dc3545] hover:text-red-700" onClick={(e) => handleDeleteExpense(e, exp.id)} />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {filteredExpenses.length === 0 && (
+                      <div className="p-3 text-center text-[12px] text-gray-500">No expenses found</div>
+                    )}
+                  </div>
+                )}
                </div>
 
             </div>

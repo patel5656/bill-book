@@ -33,6 +33,49 @@ export function CompanyLedger() {
     }
     return dateString;
   };
+
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const listRef = useRef(null);
+
+  const filteredCompanies = companies.filter(c => c.name.toLowerCase().includes(companySearch.toLowerCase()));
+
+  useEffect(() => {
+    setHighlightedIndex(filteredCompanies.length > 0 ? 0 : -1);
+  }, [companySearch, companies]);
+
+  useEffect(() => {
+    if (highlightedIndex >= 0 && listRef.current) {
+      const child = listRef.current.children[highlightedIndex];
+      if (child) {
+        child.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+  }, [highlightedIndex]);
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setIsDropdownOpen(true);
+      setHighlightedIndex(prev => {
+        const next = prev + 1;
+        return next >= filteredCompanies.length ? 0 : next;
+      });
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setIsDropdownOpen(true);
+      setHighlightedIndex(prev => {
+        const next = prev - 1;
+        return next < 0 ? filteredCompanies.length - 1 : next;
+      });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (highlightedIndex >= 0 && highlightedIndex < filteredCompanies.length) {
+        handleSelectCompany(filteredCompanies[highlightedIndex]);
+      }
+    } else if (e.key === 'Escape') {
+      setIsDropdownOpen(false);
+    }
+  };
   
   useEffect(() => {
     fetchCompanies();
@@ -220,6 +263,7 @@ export function CompanyLedger() {
                        setCompanySearch(e.target.value);
                        setIsDropdownOpen(true);
                      }}
+                     onKeyDown={handleKeyDown}
                      placeholder="Select Name"
                      className="w-full bg-[#add8e6] border border-[#add8e6] text-[#0056b3] placeholder-[#0056b3] rounded-[3px] px-3 py-1.5 pr-10 text-[14px] outline-none font-medium cursor-pointer"
                    />
@@ -230,27 +274,34 @@ export function CompanyLedger() {
                  </div>
                  
                  {isDropdownOpen && (
-                   <div className="absolute top-full left-0 w-full mt-0.5 bg-white border border-gray-300 rounded-[3px] shadow-xl z-50 max-h-[300px] overflow-y-auto">
-                     {companies.filter(c => c.name.toLowerCase().includes(companySearch.toLowerCase())).map((c, index) => (
-                       <div 
-                         key={c.id} 
-                         onClick={() => handleSelectCompany(c)}
-                         className={`p-2 border-b border-gray-200 hover:bg-[#add8e6] cursor-pointer flex justify-between ${selectedCompany?.id === c.id ? 'bg-[#add8e6]' : 'bg-white'}`}
-                       >
-                         <div className="flex flex-col">
-                           <span className="font-bold text-[13px] text-gray-900">{c.name}</span>
-                           <span className="text-[11px] text-gray-800 font-medium mt-0.5">{c.city || ''} {c.mobile ? `Mobile: ${c.mobile}` : ''}</span>
-                         </div>
-                         <div className="flex flex-col items-end justify-between">
-                           <span className="text-[13px] text-gray-800 font-medium">₹{(c.balance || 0).toLocaleString()}</span>
-                           <div className="flex gap-2 mt-1">
-                             <Edit2 className="w-3.5 h-3.5 text-[#4F46E5] hover:text-cyan-700" onClick={(e) => handleEditCompany(e, c.name)} />
-                             <Trash2 className="w-3.5 h-3.5 text-[#dc3545] hover:text-red-700" onClick={(e) => handleDeleteCompany(e, c.id)} />
+                   <div ref={listRef} className="absolute top-full left-0 w-full mt-0.5 bg-white border border-gray-300 rounded-[3px] shadow-xl z-50 max-h-[300px] overflow-y-auto">
+                     {filteredCompanies.map((c, index) => {
+                       const isHighlighted = index === highlightedIndex;
+                       return (
+                         <div 
+                           key={c.id} 
+                           onClick={() => handleSelectCompany(c)}
+                           className={`p-2 border-b transition-colors cursor-pointer flex justify-between ${
+                             isHighlighted 
+                               ? 'bg-indigo-50 border-indigo-200 ring-2 ring-indigo-500/10' 
+                               : (selectedCompany?.id === c.id ? 'bg-[#add8e6] border-gray-200' : 'bg-white border-gray-150')
+                           } hover:bg-indigo-50/50`}
+                         >
+                           <div className="flex flex-col">
+                             <span className="font-bold text-[13px] text-gray-900">{c.name}</span>
+                             <span className="text-[11px] text-gray-800 font-medium mt-0.5">{c.city || ''} {c.mobile ? `Mobile: ${c.mobile}` : ''}</span>
+                           </div>
+                           <div className="flex flex-col items-end justify-between">
+                             <span className="text-[13px] text-gray-800 font-medium">₹{(c.balance || 0).toLocaleString()}</span>
+                             <div className="flex gap-2 mt-1">
+                               <Edit2 className="w-3.5 h-3.5 text-[#4F46E5] hover:text-cyan-700" onClick={(e) => handleEditCompany(e, c.name)} />
+                               <Trash2 className="w-3.5 h-3.5 text-[#dc3545] hover:text-red-700" onClick={(e) => handleDeleteCompany(e, c.id)} />
+                             </div>
                            </div>
                          </div>
-                       </div>
-                     ))}
-                     {companies.filter(c => c.name.toLowerCase().includes(companySearch.toLowerCase())).length === 0 && (
+                       );
+                     })}
+                     {filteredCompanies.length === 0 && (
                        <div className="p-3 text-center text-[12px] text-gray-500">No companies found</div>
                      )}
                    </div>
