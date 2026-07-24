@@ -15,10 +15,13 @@ import {
   PlusCircle,
   Grip,
   PauseCircle,
-  Plus
+  Plus,
+  Filter
 } from 'lucide-react';
 import { cn } from '../utils';
 import { ImportInvoiceAIModal } from '../components/ImportInvoiceAIModal';
+import { ProductSelectDropdown } from '../components/ProductSelectDropdown';
+import { useSettings } from '../context/SettingsContext';
 
 // Inline Youtube SVG to avoid lucide-react export issues
 const YoutubeIcon = ({ className }) => (
@@ -28,18 +31,34 @@ const YoutubeIcon = ({ className }) => (
 );
 
 export function PurchaseOrder() {
+  const { settings } = useSettings();
   const navigate = useNavigate();
   const location = useLocation();
   
   const pageTitle = 'Purchase Order';
 
   const [customers, setCustomers] = useState([]);
+  const [products, setProducts] = useState([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
+  const [selectedProductId, setSelectedProductId] = useState('');
   const [paymentMode, setPaymentMode] = useState('Credit');
+  const [showConvertDropdown, setShowConvertDropdown] = useState(false);
 
   useEffect(() => {
     fetchCustomers();
+    fetchProducts();
   }, []);
+
+  const fetchProducts = async () => {
+    try {
+      const res = await apiClient.get('/products');
+      if (res.data.success) {
+        setProducts(res.data.data);
+      }
+    } catch (error) {
+      console.error(error);
+    }
+  };
 
   const fetchCustomers = async () => {
     try {
@@ -52,9 +71,29 @@ export function PurchaseOrder() {
     }
   };
 
+  function getCalculatedQty() {
+    const product = products.find(p => p.id === parseInt(selectedProductId));
+    const rate = product?.conversionRate || 1;
+    const priQty = settings?.primaryOpeningQty ? (Number(primaryOpeningQty) || 0) : 0;
+    const secQty = settings?.secOpeningQty ? (Number(secOpeningQty) || 0) : 0;
+    const isPriEmpty = primaryOpeningQty === undefined || primaryOpeningQty === "";
+    const isSecEmpty = secOpeningQty === undefined || secOpeningQty === "";
+
+    if ((!settings?.primaryOpeningQty || isPriEmpty) && (!settings?.secOpeningQty || isSecEmpty)) {
+      return Number(qty) || 0;
+    } else {
+      if (product?.baseUnit && product?.salesUnit && rate > 1) {
+        return priQty * rate + secQty;
+      } else {
+        return settings?.primaryOpeningQty ? priQty : secQty;
+      }
+    }
+  }
+
   const handleSave = async () => {
     if (!selectedCustomerId) return alert('Please select a supplier/customer.');
-    if (qty <= 0) return alert('Please enter valid quantity.');
+    if (!selectedProductId) return alert('Please select a product.');
+    if (getCalculatedQty() <= 0) return alert('Please enter valid quantity.');
 
     const payload = {
       customerId: selectedCustomerId,
@@ -66,13 +105,16 @@ export function PurchaseOrder() {
       freightCharges: 0,
       totalAmount: finalAmount,
       items: [{
-        productId: 1, // Dummy product ID since we don't have a product selector in this raw template
-        quantity: Number(qty) || 1,
+        productId: parseInt(selectedProductId),
+        quantity: getCalculatedQty(),
         freeQty: Number(freeQty) || 0,
         price: Number(price) || 0,
         discount1: Number(d1Amt) || 0,
         discount2: Number(d2Amt) || 0,
-        amount: Number(finalAmount) || 0
+        amount: Number(finalAmount) || 0,
+        mrp: Number(mrp) || 0,
+        batchNo: batchNo || '',
+        imei: imei || '',
       }]
     };
 
@@ -82,13 +124,32 @@ export function PurchaseOrder() {
       navigate('/admin/invoice-details/company_purchase_order');
     } catch (error) {
       console.error(error);
-      alert('Failed to save Purchase Order.');
+      const errMsg = error?.response?.data?.error || error?.response?.data?.message || 'Failed to save Purchase Order.';
+      alert(errMsg);
     }
   };
 
   const handleHoldInvoice = async (note) => {
     if (!selectedCustomerId) return alert('Please select a supplier/customer before holding.');
-    if (qty <= 0) return alert('Please enter valid quantity.');
+
+    // Build items array - only include if product is selected and getCalculatedQty() > 0
+    const items = [];
+    if (selectedProductId && getCalculatedQty() > 0) {
+      items.push({
+        productId: parseInt(selectedProductId),
+        quantity: getCalculatedQty(),
+        freeQty: Number(freeQty) || 0,
+        price: Number(price) || 0,
+        discount1: Number(d1Amt) || 0,
+        discount2: Number(d2Amt) || 0,
+        amount: Number(finalAmount) || 0,
+        mrp: Number(mrp) || 0,
+        batchNo: batchNo || '',
+        imei: imei || '',
+      });
+    }
+
+    if (items.length === 0) return alert('Please add at least one product before holding.');
 
     const payload = {
       customerId: selectedCustomerId,
@@ -100,38 +161,107 @@ export function PurchaseOrder() {
       totalDiscount: totalDiscAmount,
       freightCharges: 0,
       totalAmount: finalAmount,
-      items: [{
-        productId: 1, 
-        quantity: Number(qty) || 0,
-        freeQty: Number(freeQty) || 0,
-        price: Number(price) || 0,
-        discount1: Number(d1Amt) || 0,
-        discount2: Number(d2Amt) || 0,
-        amount: Number(finalAmount) || 0
-      }]
+      items,
     };
 
     try {
       await apiClient.post('/inventory/PURCHASE_ORDER', payload);
       const custName = customers.find(c => c.id === parseInt(selectedCustomerId))?.name;
-      setHoldSuccessMsg(`Hold: ${custName}`);
+      setHoldSuccessMsgs(prev => [...prev, `Hold: ${custName || 'Supplier'}`]);
       
       // Reset form
       setSelectedCustomerId('');
-      setQty(10);
-      setFreeQty(2);
-      setPrice(1000);
-      setDisc1(10);
-      setDisc2(5);
+      setSelectedProductId('');
+      setQty(1);
+      setFreeQty(0);
+      setMrp(0);
+      setPrice(0);
+      setUnit('Units');
+      setDisc1(0);
+      setDisc2(0);
+      setProductCode('');
+      setBrandName('');
+      setBatchNo('');
+      setPrimaryOpeningQty('');
+      setSecOpeningQty('');
+      setHsn('');
+      setGstRate('');
+      setPurchasePrice('');
+      setImei('');
 
     } catch (error) {
       console.error(error);
-      alert('Failed to hold Purchase Order.');
+      const errMsg = error?.response?.data?.error || error?.response?.data?.message || 'Failed to hold Purchase Order.';
+      alert(errMsg);
     }
   };
 
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [holdSuccessMsg, setHoldSuccessMsg] = useState("");
+  const [holdSuccessMsgs, setHoldSuccessMsgs] = useState([]);
+
+  const [productSearchMode, setProductSearchMode] = useState('Product Name');
+  const searchModes = ['Product Name', 'Product Code', 'Barcode', 'Batch No'];
+  const handleToggleSearchMode = () => {
+    const currentIndex = searchModes.indexOf(productSearchMode);
+    const nextIndex = (currentIndex + 1) % searchModes.length;
+    setProductSearchMode(searchModes[nextIndex]);
+  };
+
+  const [productCode, setProductCode] = useState('');
+  const [brandName, setBrandName] = useState('');
+  const [batchNo, setBatchNo] = useState('');
+  const [primaryOpeningQty, setPrimaryOpeningQty] = useState('');
+  const [pUnit, setPUnit] = useState('');
+  const [secOpeningQty, setSecOpeningQty] = useState('');
+  const [sUnit, setSUnit] = useState('');
+  const [hsn, setHsn] = useState('');
+  const [gstRate, setGstRate] = useState('');
+  const [purchasePrice, setPurchasePrice] = useState('');
+  const [imei, setImei] = useState('');
+
+  const handleProductSelect = (productId) => {
+    setSelectedProductId(productId);
+    if (!productId) {
+      setMrp(0);
+      setPrice(0);
+      setQty(1);
+      setDisc1(0);
+      setUnit('Units');
+      
+      setProductCode('');
+      setBatchNo('');
+      setPrimaryOpeningQty('');
+      setPUnit('');
+      setSecOpeningQty('');
+      setSUnit('');
+      setHsn('');
+      setGstRate('');
+      setPurchasePrice('');
+      setDisc2(0);
+      setImei('');
+      return;
+    }
+    const product = products.find(p => p.id === parseInt(productId));
+    if (product) {
+      setMrp(product.mrp || 0);
+      setPrice(product.purchasePrice || product.price || 0);
+      setUnit(product.baseUnit || 'Units');
+      setQty(1);
+      setDisc1(0);
+      
+      setProductCode(product.code || '');
+      setBatchNo(product.batchNo || '');
+      setPrimaryOpeningQty(product.stock || 0);
+      setPUnit(product.baseUnit || product.purchaseUnit || '');
+      setSecOpeningQty(product.secOpeningQty || 0);
+      setSUnit(product.salesUnit || '');
+      setHsn(product.hsnCode || '');
+      setGstRate(product.tax || 0);
+      setPurchasePrice(product.purchasePrice || 0);
+      setDisc2(0);
+      setImei('');
+    }
+  };
 
   const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
   const dateInputRef = useRef(null);
@@ -144,18 +274,21 @@ export function PurchaseOrder() {
   };
 
   // Interactive Live Calculation State
-  const [qty, setQty] = useState(10);
-  const [freeQty, setFreeQty] = useState(2);
-  const [price, setPrice] = useState(1000);
+  const [qty, setQty] = useState(1);
+  const [freeQty, setFreeQty] = useState(0);
+  const [mrp, setMrp] = useState(0);
+  const [price, setPrice] = useState(0);
+  const [unit, setUnit] = useState('Units');
   
-  const [disc1, setDisc1] = useState(10);
+  const [disc1, setDisc1] = useState(0);
   const [disc1Type, setDisc1Type] = useState('%');
   
-  const [disc2, setDisc2] = useState(5);
+  const [disc2, setDisc2] = useState(0);
   const [disc2Type, setDisc2Type] = useState('%');
 
   // Calculation Logic
-  const baseAmount = (qty || 0) * (price || 0);
+  const calculatedQty = getCalculatedQty();
+  const baseAmount = calculatedQty * (price || 0);
   
   // Disc 1 Applied on Base Amount
   let d1Amt = 0;
@@ -180,6 +313,39 @@ export function PurchaseOrder() {
 
   // For summary display percentage roughly
   const effectiveDiscPercent = baseAmount > 0 ? ((totalDiscAmount / baseAmount) * 100).toFixed(2) : 0;
+
+  const allColumnIds = [
+    'sno', 'productCode', 'brand', 'product', 'batch',
+    'primaryOpeningQty', 'pUnit', 'secOpeningQty', 'sUnit', 'hsn', 'gst', 'freeQty', 'mrp',
+    'purchasePrice', 'price', 'disc1', 'disc2', 'imei', 'amount', 'action'
+  ];
+
+  const colVisible = {
+    sno: true, productCode: settings.showProductCode, brand: settings.showCompany,
+    product: true, batch: settings.showBatchNo, 
+    primaryOpeningQty: settings.primaryOpeningQty, pUnit: settings.pUnit, secOpeningQty: settings.secOpeningQty, sUnit: settings.sUnit,
+    hsn: settings.showHSN, gst: settings.showGST, freeQty: settings.showFreeQty,
+    mrp: settings.showMRP,
+    purchasePrice: settings.showPurchasePrice, price: true,
+    disc1: settings.showDiscount, disc2: settings.showDiscount2,
+    imei: settings.showIMEI, amount: true, action: true
+  };
+
+  const colWidths = {
+    sno: '40px', productCode: '90px', brand: '130px', product: 'minmax(200px, 1fr)', batch: '90px', 
+    primaryOpeningQty: '100px', pUnit: '70px', secOpeningQty: '100px', sUnit: '70px',
+    hsn: '80px', gst: '80px', freeQty: '80px',
+    mrp: '80px', purchasePrice: '90px',
+    price: '100px', disc1: '110px', disc2: '110px', imei: '120px', amount: '100px', action: '80px'
+  };
+
+  const gridTemplateColumns = allColumnIds.filter(id => colVisible[id]).map(id => colWidths[id]).join(' ');
+  const minGridWidth = allColumnIds.filter(id => colVisible[id]).reduce((sum, id) => {
+    let width = colWidths[id];
+    if (width.startsWith('minmax')) return sum + parseInt(width.match(/\d+/)[0]);
+    if (width.endsWith('px')) return sum + parseInt(width);
+    return sum;
+  }, 0);
 
   return (
     <>
@@ -220,14 +386,17 @@ export function PurchaseOrder() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <label className="text-[13px] font-bold text-gray-800">Company Name</label>
-                {holdSuccessMsg && (
-                  <div className="flex items-center gap-1 bg-green-50 text-green-700 px-2 py-0.5 rounded-[3px] border border-green-200">
-                    <span className="text-[12px] font-bold">{holdSuccessMsg}</span>
-                    <button onClick={(e) => { e.preventDefault(); setHoldSuccessMsg(""); }} className="hover:text-green-900 transition-colors cursor-pointer">
+                {holdSuccessMsgs.map((msg, idx) => (
+                  <div key={idx} className="flex items-center gap-1 bg-green-50 text-green-700 px-2 py-0.5 rounded-[3px] border border-green-200">
+                    <span className="text-[12px] font-bold">{msg}</span>
+                    <button onClick={(e) => { 
+                      e.preventDefault(); 
+                      setHoldSuccessMsgs(prev => prev.filter((_, i) => i !== idx)); 
+                    }} className="hover:text-green-900 transition-colors cursor-pointer">
                       <X className="w-3.5 h-3.5" strokeWidth={3} />
                     </button>
                   </div>
-                )}
+                ))}
               </div>
               <span className="text-[13px] font-bold text-[#dc3545] invisible md:visible absolute md:static left-1/2 -translate-x-1/2 top-4">Due Amount : 0</span>
             </div>
@@ -312,29 +481,35 @@ export function PurchaseOrder() {
 
         {/* Data Table */}
         <div className="flex-1 min-h-[300px] overflow-x-auto">
-          <div className="min-w-[1000px]">
-            {/* Table Header: 8 Columns */}
-            <div className="bg-[#343a40] text-white grid grid-cols-[40px_2fr_1.5fr_1fr_1fr_1.5fr_1fr_80px] text-center border-b border-gray-600">
-              <div className="border-r border-gray-600 py-2 text-[12px] font-bold leading-tight flex flex-col justify-center">
-                S.NO.
-                <span className="text-[10px]">#</span>
-              </div>
-              <div className="border-r border-gray-600 py-2 px-2 flex items-center justify-between">
-                <span className="text-[12px] font-bold">PRODUCT NAME</span>
-                <div className="flex items-center gap-1 bg-[#4F46E5] px-2 py-0.5 rounded-sm">
-                  <span className="text-[10px] font-bold">Barcode</span>
+          <div style={{ minWidth: `max(100%, ${Math.max(1000, minGridWidth)}px)` }} className="w-fit">
+            {/* Table Header */}
+            <div style={{ gridTemplateColumns }} className="bg-[#343a40] text-white grid text-center border-b border-gray-600">
+              <div className="border-r border-gray-600 py-2 text-[12px] font-bold leading-tight flex flex-col justify-center hover:bg-gray-700 transition-colors">S.NO.</div>
+              {settings.showProductCode && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">P.CODE</div>}
+              {settings.showCompany && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">BRAND NAME</div>}
+              <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center min-w-0 relative">
+                <div className="flex items-center justify-center gap-2 w-full px-1">
+                  <span className="truncate">PRODUCT NAME</span>
+                  <div 
+                    onClick={handleToggleSearchMode}
+                    className="bg-[#007bff] hover:bg-[#0069d9] text-white px-1.5 py-0.5 rounded-[3px] flex items-center gap-1 text-[10px] font-bold transition-colors cursor-pointer shadow-sm flex-shrink-0 select-none"
+                    title="Click to change search mode"
+                  >
+                     <Filter className="w-3 h-3" /> {productSearchMode}
+                  </div>
                 </div>
               </div>
-              <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center">
-                QUANTITY
-              </div>
-              <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center">
-                MRP
-              </div>
-              <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center">
-                DIS
-              </div>
-              <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center leading-tight">
+              {settings.showBatchNo && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">BATCH NO</div>}
+              {settings.primaryOpeningQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">P.QTY</div>}
+              {settings.pUnit && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">P.Unit</div>}
+              {settings.secOpeningQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">S.QTY</div>}
+              {settings.sUnit && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">S.Unit</div>}
+              {settings.showHSN && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center text-teal-300 hover:bg-gray-700 transition-colors">HSN</div>}
+              {settings.showGST && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center text-teal-300 hover:bg-gray-700 transition-colors">GST %</div>}
+              {settings.showFreeQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold text-[#ffc107] flex items-center justify-center hover:bg-gray-700 transition-colors">FREE</div>}
+              {settings.showMRP && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">MRP</div>}
+              {settings.showPurchasePrice && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">PUR. P.</div>}
+              <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center leading-tight hover:bg-gray-700 transition-colors">
                 <span className="font-normal text-[10px]">(TAX EXCLUDED)</span>
                 <div className="flex items-center justify-center gap-1 mt-0.5">
                   <div className="w-[20px] h-[10px] bg-[#117a8b] rounded-full relative">
@@ -343,55 +518,120 @@ export function PurchaseOrder() {
                   PRICE
                 </div>
               </div>
-              <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center">
-                AMOUNT
-              </div>
-              <div className="py-2 text-[12px] font-bold flex items-center justify-center">
-                ACTION
-              </div>
+              {settings.showDiscount && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center text-blue-300 hover:bg-gray-700 transition-colors">DISC 1</div>}
+              {settings.showDiscount2 && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center text-blue-300 hover:bg-gray-700 transition-colors">DISC 2</div>}
+              {settings.showIMEI && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center text-purple-300 hover:bg-gray-700 transition-colors leading-tight"><span>IMEI /</span><span>SPECS</span></div>}
+              <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">AMOUNT</div>
+              <div className="py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">ACTION</div>
             </div>
 
             {/* Input Row */}
-            <div className="grid grid-cols-[40px_2fr_1.5fr_1fr_1fr_1.5fr_1fr_80px] bg-white border-b border-gray-200">
-              <div className="border-r border-gray-200 flex items-center justify-center p-1 bg-gray-600">
-              </div>
-              <div className="border-r border-gray-200 p-1 flex">
-                <input type="text" placeholder="Enter Barcode" className="w-full px-2 py-1 text-[13px] outline-none border border-gray-300 rounded-l-[3px]" />
-                <button className="bg-gray-100 border border-gray-300 border-l-0 text-gray-600 px-2 rounded-r-[3px] font-bold flex items-center justify-center">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 5v14M21 5v14M8 5v14M12 5v14M16 5v14"/></svg>
-                </button>
+            <div style={{ gridTemplateColumns }} className="grid bg-white border-b border-gray-200">
+              <div className="border-r border-gray-200 flex items-center justify-center p-1 bg-gray-600 text-white font-bold text-[12px]">
+                1
               </div>
               
-              <div className="border-r border-gray-200 p-1 flex">
-                 <input 
-                   type="number" 
-                   value={qty}
-                   onChange={(e) => setQty(Number(e.target.value))}
-                   className="w-[60%] h-full border border-gray-200 rounded-l-[3px] px-2 text-[13px] outline-none text-center font-bold" 
-                 />
-                 <select className="w-[40%] border border-gray-200 rounded-r-[3px] text-[12px] outline-none bg-gray-50 border-l-0 text-center text-gray-500 appearance-none">
-                   <option>Units</option>
-                 </select>
+              {settings.showProductCode && (
+                <div className="border-r border-gray-200 p-1 flex">
+                  <input type="text" value={productCode} onChange={(e) => setProductCode(e.target.value)} placeholder="Code" className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none" />
+                </div>
+              )}
+              
+              {settings.showCompany && (
+                <div className="border-r border-gray-200 p-1 flex relative items-center">
+                  <input 
+                    type="text" 
+                    list="brand-options-po"
+                    value={brandName} 
+                    onChange={(e) => setBrandName(e.target.value)} 
+                    placeholder="Enter Brand Name" 
+                    className="w-full h-full border border-gray-200 rounded-[3px] pl-1 pr-6 text-[12px] outline-none" 
+                  />
+                  <datalist id="brand-options-po">
+                    {Array.from(new Set(products.map(p => p.brand).filter(Boolean))).map((brand, idx) => (
+                      <option key={idx} value={brand} />
+                    ))}
+                  </datalist>
+                  {brandName && (
+                    <button type="button" onClick={() => setBrandName('')} className="absolute right-2 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer" title="Clear Brand">
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className="border-r border-gray-200 p-1 flex relative min-w-0">
+                <div className="flex-1 min-w-0">
+                  <ProductSelectDropdown 
+                    products={brandName ? products.filter(p => p.brand === brandName) : products}
+                    value={selectedProductId}
+                    onChange={handleProductSelect}
+                    onEdit={() => {}}
+                    onDelete={() => {}}
+                    showPurchasePrice={false}
+                    searchMode={productSearchMode}
+                  />
+                </div>
               </div>
 
-              <div className="border-r border-gray-200 p-1">
-                 <input 
-                   type="number" 
-                   value={price}
-                   onChange={(e) => setPrice(Number(e.target.value))}
-                   className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" 
-                 />
-              </div>
+              {settings.showBatchNo && (
+                <div className="border-r border-gray-200 p-1 flex items-center justify-center">
+                  <input type="text" value={batchNo} onChange={(e) => setBatchNo(e.target.value)} placeholder="Batch No" className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none" />
+                </div>
+              )}
 
-              <div className="border-r border-gray-200 p-1 flex">
-                 <input 
-                   type="number" 
-                   value={disc1}
-                   onChange={(e) => setDisc1(Number(e.target.value))}
-                   className="w-[60%] h-full border border-gray-200 rounded-l-[3px] px-1 text-[13px] outline-none text-center font-bold border-r-0" 
-                 />
-                 <div className="w-[40%] bg-gray-50 border border-gray-200 rounded-r-[3px] flex items-center justify-center text-[12px] text-gray-500 font-bold">%</div>
-              </div>
+              {settings.primaryOpeningQty && (
+                <div className="border-r border-gray-200 p-1">
+                   <input type="number" placeholder="0" value={primaryOpeningQty} onChange={(e) => setPrimaryOpeningQty(e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" />
+                </div>
+              )}
+              {settings.pUnit && (
+                <div className="border-r border-gray-200 p-1 flex items-center justify-center">
+                  <input type="text" value={pUnit} onChange={(e) => setPUnit(e.target.value)} placeholder="Unit" className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center bg-white" />
+                </div>
+              )}
+              {settings.secOpeningQty && (
+                <div className="border-r border-gray-200 p-1">
+                   <input type="number" placeholder="0" value={secOpeningQty} onChange={(e) => setSecOpeningQty(e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" />
+                </div>
+              )}
+              {settings.sUnit && (
+                <div className="border-r border-gray-200 p-1 flex items-center justify-center">
+                  <input type="text" value={sUnit} onChange={(e) => setSUnit(e.target.value)} placeholder="Unit" className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center bg-white" />
+                </div>
+              )}
+              {settings.showHSN && (
+                <div className="border-r border-gray-200 p-1">
+                   <input type="text" placeholder="HSN" value={hsn} onChange={(e) => setHsn(e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center text-teal-700 font-bold" />
+                </div>
+              )}
+              {settings.showGST && (
+                <div className="border-r border-gray-200 p-1">
+                   <input type="number" placeholder="0" value={gstRate} onChange={(e) => setGstRate(e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center text-teal-700 font-bold" />
+                </div>
+              )}
+              {settings.showFreeQty && (
+                <div className="border-r border-gray-200 p-1">
+                   <input type="number" placeholder="0" value={freeQty} onChange={(e) => setFreeQty(e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center text-[#d39e00] font-bold" />
+                </div>
+              )}
+
+              {settings.showMRP && (
+                <div className="border-r border-gray-200 p-1">
+                   <input 
+                     type="number" 
+                     value={mrp}
+                     onChange={(e) => setMrp(Number(e.target.value))}
+                     className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" 
+                   />
+                </div>
+              )}
+
+              {settings.showPurchasePrice && (
+                <div className="border-r border-gray-200 p-1">
+                   <input type="number" placeholder="0" value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" />
+                </div>
+              )}
 
               <div className="border-r border-gray-200 p-1">
                 <input 
@@ -402,16 +642,37 @@ export function PurchaseOrder() {
                 />
               </div>
 
+              {settings.showDiscount && (
+                <div className="border-r border-gray-200 p-1 flex">
+                   <input 
+                     type="number" 
+                     value={disc1}
+                     onChange={(e) => setDisc1(Number(e.target.value))}
+                     className="w-[60%] h-full border border-gray-200 rounded-l-[3px] px-1 text-[13px] outline-none text-center font-bold border-r-0" 
+                   />
+                   <div className="w-[40%] bg-gray-50 border border-gray-200 rounded-r-[3px] flex items-center justify-center text-[12px] text-gray-500 font-bold">%</div>
+                </div>
+              )}
+              {settings.showDiscount2 && (
+                <div className="border-r border-gray-200 p-1 flex">
+                   <input type="number" value={disc2} onChange={(e) => setDisc2(Number(e.target.value))} className="w-[60%] h-full border border-gray-200 rounded-l-[3px] px-1 text-[13px] outline-none text-center font-bold border-r-0" />
+                   <div className="w-[40%] bg-gray-50 border border-gray-200 rounded-r-[3px] flex items-center justify-center text-[12px] text-gray-500 font-bold">%</div>
+                </div>
+              )}
+              {settings.showIMEI && (
+                <div className="border-r border-gray-200 p-1">
+                   <input type="text" placeholder="IMEI / Specs" value={imei} onChange={(e) => setImei(e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center text-purple-700 font-bold" />
+                </div>
+              )}
+
               <div className="border-r border-gray-200 p-1 flex items-center justify-center text-[13px] font-bold text-gray-800 bg-gray-50">
                 {finalAmount.toFixed(2)}
               </div>
               
-              <div className="bg-[#343a40] flex items-center justify-center gap-2 p-1">
-                <button className="bg-[#28a745] rounded-[3px] p-0.5 text-white hover:bg-green-600">
-                  <Plus className="w-[18px] h-[18px]" strokeWidth={3} />
-                </button>
-                <button className="bg-transparent rounded-[3px] p-0.5 text-white hover:text-gray-300">
-                  <Edit className="w-[18px] h-[18px]" strokeWidth={2.5} />
+              <div className="border-r border-gray-200 p-1 flex items-center justify-center gap-2">
+                <button className="bg-[#28a745] hover:bg-[#218838] text-white p-1 rounded-[3px] transition-colors"><Plus className="w-3.5 h-3.5" strokeWidth={3} /></button>
+                <button className="bg-transparent rounded-[3px] p-0.5 text-gray-500 hover:text-gray-700 transition-colors">
+                  <Edit className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -521,17 +782,24 @@ export function PurchaseOrder() {
             Save
           </button>
           
-          <div className="flex items-center">
-            <button className="flex items-center gap-1 bg-[#ffc107] hover:bg-[#e0a800] text-gray-900 px-3 py-1.5 rounded-l-[3px] text-[13px] transition-colors">
+          <div className="flex items-center relative">
+            <button 
+              className="flex items-center gap-1 bg-[#ffc107] text-gray-900 px-3 py-1.5 rounded-l-[3px] text-[13px] cursor-default"
+            >
               <RefreshCw className="w-3.5 h-3.5" strokeWidth={3} />
               Convert Type
             </button>
-            <button className="bg-[#ffc107] hover:bg-[#e0a800] text-gray-900 px-2 py-1.5 rounded-r-[3px] border-l border-[#d39e00] transition-colors">
+            <button 
+              className="bg-[#ffc107] text-gray-900 px-2 py-1.5 rounded-r-[3px] border-l border-[#d39e00] cursor-default"
+            >
               <ChevronDown className="w-4 h-4" strokeWidth={3} />
             </button>
           </div>
 
-          <button className="flex items-center gap-1 bg-[#4F46E5] hover:bg-[#4338ca] text-white px-3 py-1.5 rounded-[3px] text-[13px] transition-colors">
+          <button 
+            onClick={() => window.print()}
+            className="flex items-center gap-1 bg-[#4F46E5] hover:bg-[#4338ca] text-white px-3 py-1.5 rounded-[3px] text-[13px] transition-colors"
+          >
             <Printer className="w-4 h-4" strokeWidth={3} />
             Print
           </button>

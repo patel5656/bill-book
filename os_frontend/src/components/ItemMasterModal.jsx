@@ -205,7 +205,8 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
         setBrand(editData.brand || '');
         setMrp(editData.mrp?.toString() || '');
         setPrice(editData.price?.toString() || '');
-        setQty(editData.qty?.toString() || '');
+        const initialQty = editData.qty !== undefined ? editData.qty : editData.stock;
+        setQty(initialQty !== undefined && initialQty !== null ? initialQty.toString() : '');
         setDescription(editData.description || '');
         setBarcode(editData.barcode || '');
         setIsActive(editData.status === 'ACTIVE' || editData.status === 'Active');
@@ -233,6 +234,7 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
         setLowStockAlert(editData.lowStockAlert?.toString() || '');
         setReorderLevel(editData.reorderLevel?.toString() || '');
         setOpeningStockRate(editData.openingStockRate?.toString() || '');
+        setSecQty(editData.secOpeningQty?.toString() || '');
         setWarehouse(editData.warehouse || '');
         setEnableBatch(editData.enableBatch || false);
         setEnableExpiry(editData.enableExpiry || false);
@@ -260,7 +262,7 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
       } else {
         setName(''); setSku(''); setCategory(''); setBrand(''); setMrp(''); setPrice(''); setQty(''); setDescription(''); setBarcode(''); setIsActive(true); setDynamicValues({}); setEnableImei(false);
         setMemorySize(''); setColorVariant(''); setDesignModel('');
-        setTax(''); setHsnCode(''); setPurchasePrice(''); setWholesalePrice(''); setCreditSalePrice(''); setBaseUnit(''); setPurchaseUnit(''); setSalesUnit(''); setLowStockAlert(''); setReorderLevel(''); setOpeningStockRate(''); setWarehouse(''); setEnableBatch(false); setEnableExpiry(false); setHasBom(false); setQtySlabs([]); setBomName(''); setIsMultiLevel(false); setBomRecipe([]); setTempRawMaterial(''); setTempQty(''); setSyncOnline(false); setOnlineProductName(''); setOnlineProductDesc(''); setOnlineSalePrice(''); setEcommerceCategory(''); setImagePreview(null);
+        setTax(''); setHsnCode(''); setPurchasePrice(''); setWholesalePrice(''); setCreditSalePrice(''); setBaseUnit(''); setPurchaseUnit(''); setSalesUnit(''); setLowStockAlert(''); setReorderLevel(''); setOpeningStockRate(''); setSecQty(''); setWarehouse(''); setEnableBatch(false); setEnableExpiry(false); setHasBom(false); setQtySlabs([]); setBomName(''); setIsMultiLevel(false); setBomRecipe([]); setTempRawMaterial(''); setTempQty(''); setSyncOnline(false); setOnlineProductName(''); setOnlineProductDesc(''); setOnlineSalePrice(''); setEcommerceCategory(''); setImagePreview(null);
         setSubItemsList([]);
         setVariantInput({ size: '', color: '', qty: '', barcode: '', mrp: '', price: '' });
         setEditingVariantIdx(null);

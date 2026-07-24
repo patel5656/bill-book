@@ -26,14 +26,75 @@ export function PurchaseReturn() {
   const [loading, setLoading] = useState(true);
   const [selectedInvoices, setSelectedInvoices] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [dateFilter, setDateFilter] = useState('Today');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [customRangeModalOpen, setCustomRangeModalOpen] = useState(false);
+  const [tempFromDate, setTempFromDate] = useState('');
+  const [tempToDate, setTempToDate] = useState('');
 
   const [invoices, setInvoices] = useState([]);
 
   useEffect(() => {
     fetchInvoices();
   }, []);
+
+  useEffect(() => {
+    if (dateFilter === 'All') {
+      setFromDate('');
+      setToDate('');
+      return;
+    }
+
+    const today = new Date();
+    let start = new Date(today);
+    let end = new Date(today);
+
+    if (dateFilter === 'Today') {
+      // today
+    } else if (dateFilter === 'Yesterday') {
+      start.setDate(today.getDate() - 1);
+      end.setDate(today.getDate() - 1);
+    } else if (dateFilter === 'Last 7 Days') {
+      start.setDate(today.getDate() - 6);
+    } else if (dateFilter === 'Last 30 Days') {
+      start.setDate(today.getDate() - 29);
+    } else if (dateFilter === 'This Month') {
+      start.setDate(1);
+    } else if (dateFilter === 'Last Month') {
+      start.setMonth(today.getMonth() - 1);
+      start.setDate(1);
+      end = new Date(start);
+      end.setMonth(end.getMonth() + 1);
+      end.setDate(0);
+    } else if (dateFilter === 'Custom Range') {
+      setTempFromDate(fromDate);
+      setTempToDate(toDate);
+      setCustomRangeModalOpen(true);
+      return;
+    }
+
+    const toLocalISOString = (d) => {
+      const offset = d.getTimezoneOffset() * 60000;
+      return new Date(d.getTime() - offset).toISOString().split('T')[0];
+    };
+
+    setFromDate(toLocalISOString(start));
+    setToDate(toLocalISOString(end));
+  }, [dateFilter]);
+
+  const formatDisplayDate = (dateStr) => {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
+  };
+
+  const dateLabel = dateFilter === 'All' 
+    ? '(All Dates)' 
+    : (fromDate && toDate 
+      ? (fromDate === toDate ? `(${formatDisplayDate(fromDate)})` : `(${formatDisplayDate(fromDate)} to ${formatDisplayDate(toDate)})`)
+      : (fromDate ? `(From ${formatDisplayDate(fromDate)})` : (toDate ? `(Until ${formatDisplayDate(toDate)})` : '(All Dates)')));
 
   const fetchInvoices = async () => {
     try {
@@ -57,11 +118,16 @@ export function PurchaseReturn() {
         match = false;
       }
     }
-    if (fromDate) {
-      if (new Date(item.date) < new Date(fromDate)) match = false;
-    }
-    if (toDate) {
-      if (new Date(item.date) > new Date(toDate + 'T23:59:59')) match = false;
+    if (dateFilter !== 'All' && item.date) {
+      const itemDate = new Date(item.date);
+      if (fromDate) {
+        const start = new Date(fromDate + 'T00:00:00');
+        if (itemDate < start) match = false;
+      }
+      if (toDate) {
+        const end = new Date(toDate + 'T23:59:59.999');
+        if (itemDate > end) match = false;
+      }
     }
     return match;
   });
@@ -94,7 +160,7 @@ export function PurchaseReturn() {
               Loading Sheet
             </button>
             <button 
-              onClick={() => navigate('/admin/create_invoices/company_purchase')}
+              onClick={() => navigate('/admin/create_invoices/company_purchase_return')}
               className="flex items-center gap-1 bg-[#28a745] hover:bg-[#218838] text-white px-3 py-1.5 rounded-[3px] text-[13px] font-bold transition-colors shadow-sm"
             >
               <Plus className="w-4 h-4" strokeWidth={3} />
@@ -118,6 +184,7 @@ export function PurchaseReturn() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[13px] font-bold text-gray-800">Date</span>
+                <span className="text-[12px] font-medium text-blue-500">{dateLabel}</span>
               </div>
             </div>
             
@@ -133,28 +200,21 @@ export function PurchaseReturn() {
               </div>
               
               <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                <input 
-                  type="date"
-                  value={fromDate}
-                  onChange={(e) => setFromDate(e.target.value)}
-                  className="min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] outline-none bg-white text-gray-800"
-                />
-                <span className="text-[13px] text-gray-600 font-bold">To</span>
-                <input 
-                  type="date"
-                  value={toDate}
-                  onChange={(e) => setToDate(e.target.value)}
-                  className="min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] outline-none bg-white text-gray-800"
-                />
-                <select className="min-w-0 border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] outline-none bg-white text-gray-800 w-full sm:w-auto">
-                  <option>Today</option>
-                    <option>Yesterday</option>
-                    <option>Last 7 Days</option>
-                    <option>Last 30 Days</option>
-                    <option>Last Month</option>
-                    <option>This Month</option>
-                    <option>Custom Range</option>
+                <select 
+                  value={dateFilter}
+                  onChange={(e) => setDateFilter(e.target.value)}
+                  className="border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] outline-none text-gray-800 bg-white shadow-sm min-w-[130px] cursor-pointer"
+                >
+                  <option value="All">All</option>
+                  <option value="Today">Today</option>
+                  <option value="Yesterday">Yesterday</option>
+                  <option value="Last 7 Days">Last 7 Days</option>
+                  <option value="Last 30 Days">Last 30 Days</option>
+                  <option value="Last Month">Last Month</option>
+                  <option value="This Month">This Month</option>
+                  <option value="Custom Range">Custom Range</option>
                 </select>
+
                 <button className="flex items-center gap-1.5 bg-[#007bff] hover:bg-[#0069d9] text-white px-4 py-1.5 rounded-[3px] text-[13px] font-medium transition-colors shadow-sm whitespace-nowrap">
                   <Search className="w-4 h-4" />
                   Search
@@ -376,6 +436,57 @@ export function PurchaseReturn() {
               </div>
             </div>
             
+          </div>
+        </div>
+      )}
+
+      {/* Custom Range Modal */}
+      {customRangeModalOpen && (
+        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-[4px] shadow-2xl w-full max-w-md overflow-hidden flex flex-col">
+            
+            <div className="bg-[#007bff] px-4 py-3 flex items-center justify-between">
+              <h3 className="text-white text-[15px] font-medium">Select Date Range</h3>
+              <button onClick={() => setCustomRangeModalOpen(false)} className="text-[#dc3545] hover:text-red-700 transition-colors drop-shadow-sm">
+                <X className="w-7 h-7 font-bold" strokeWidth={4} />
+              </button>
+            </div>
+            
+            <div className="p-6">
+              <div className="flex flex-col sm:flex-row gap-4 w-full">
+                <div className="flex-1 flex flex-col gap-1">
+                  <label className="text-[13px] font-bold text-gray-800">From Date</label>
+                  <input 
+                    type="date"
+                    value={tempFromDate}
+                    onChange={(e) => setTempFromDate(e.target.value)}
+                    className="w-full border border-[#007bff] bg-[#e3f2fd] rounded-[3px] px-3 py-1.5 text-[14px] text-gray-800 outline-none focus:border-[#0056b3]"
+                  />
+                </div>
+                <div className="flex-1 flex flex-col gap-1">
+                  <label className="text-[13px] font-bold text-gray-800">To Date</label>
+                  <input 
+                    type="date"
+                    value={tempToDate}
+                    onChange={(e) => setTempToDate(e.target.value)}
+                    className="w-full border border-gray-300 rounded-[3px] px-3 py-1.5 text-[14px] text-gray-800 outline-none focus:border-[#007bff]"
+                  />
+                </div>
+              </div>
+            </div>
+            
+            <div className="border-t border-gray-200 px-4 py-3 flex justify-end bg-[#f8f9fa]">
+              <button 
+                onClick={() => {
+                  setFromDate(tempFromDate);
+                  setToDate(tempToDate);
+                  setCustomRangeModalOpen(false);
+                }}
+                className="bg-[#28a745] hover:bg-[#218838] text-white px-5 py-1.5 rounded-[3px] text-[14px] font-medium transition-colors shadow-sm"
+              >
+                Search
+              </button>
+            </div>
           </div>
         </div>
       )}

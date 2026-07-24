@@ -18,12 +18,15 @@ const isValidTransactionType = (type) => {
 exports.createTransaction = async (req, res) => {
   const { type } = req.params;
   const { 
-    invoiceNo, date, subTotal, totalDiscount, freightCharges, 
+    date, subTotal, totalDiscount, freightCharges, 
     totalAmount, paymentMode, remark, status, customerId, 
     warehouseId, toWarehouseId, tcsAmount,
     totalGstAmount, totalCgst, totalSgst, totalIgst, items 
   } = req.body;
   const companyId = req.user.companyId;
+
+  // Auto-generate invoiceNo if not provided by the client
+  const invoiceNo = req.body.invoiceNo || `${type.toUpperCase()}-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
 
   if (!isValidTransactionType(type)) {
     return res.status(400).json({ error: "Invalid transaction type" });

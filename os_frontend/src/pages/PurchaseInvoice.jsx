@@ -174,7 +174,9 @@ export function PurchaseInvoice() {
         hsn: "",
         unit: "",
         primaryOpeningQty: "",
-        secOpeningQty: ""
+        pUnit: "",
+        secOpeningQty: "",
+        sUnit: ""
       };
       setRows(newRows);
       return;
@@ -203,7 +205,9 @@ export function PurchaseInvoice() {
         hsn: product.hsnCode || '',
         unit: product.purchaseUnit || product.baseUnit || '',
         primaryOpeningQty: product.stock || 0,
+        pUnit: product.baseUnit || product.purchaseUnit || '',
         secOpeningQty: product.secOpeningQty || 0,
+        sUnit: product.salesUnit || '',
         brandName: ""
       };
       setRows(newRows);
@@ -222,7 +226,9 @@ export function PurchaseInvoice() {
       newRows[index].hsn = "";
       newRows[index].unit = "";
       newRows[index].primaryOpeningQty = 0;
+      newRows[index].pUnit = "";
       newRows[index].secOpeningQty = 0;
+      newRows[index].sUnit = "";
     }
     
     setRows(newRows);
@@ -338,7 +344,7 @@ export function PurchaseInvoice() {
   const finalCalculatedAmount = tempFinalAmount + calculatedTcsAmt;
 
   const allColumnIds = [
-    'sno', 'productCode', 'brand', 'product', 'batch', 'unit', 'primaryOpeningQty', 'secOpeningQty', 
+    'sno', 'productCode', 'brand', 'product', 'batch', 'primaryOpeningQty', 'pUnit', 'secOpeningQty', 'sUnit', 
     'hsn', 'gst', 'freeQty', 'mrp', 'purchasePrice',
     'salePrice', 'wsPrice', 'price', 'disc1', 'disc2', 'imei', 'amount', 'action'
   ];
@@ -346,7 +352,7 @@ export function PurchaseInvoice() {
   
   const colVisible = {
     sno: true, productCode: settings.showProductCode, brand: settings.showCompany, product: true,
-    batch: true, unit: settings.showUnit, primaryOpeningQty: settings.primaryOpeningQty, secOpeningQty: settings.secOpeningQty,
+    batch: true, primaryOpeningQty: settings.primaryOpeningQty, pUnit: settings.pUnit, secOpeningQty: settings.secOpeningQty, sUnit: settings.sUnit,
     hsn: settings.showHSN, gst: settings.showGST, freeQty: settings.showFreeQty,
     mrp: settings.showMRP,
     purchasePrice: settings.showPurchasePrice, salePrice: false,
@@ -356,8 +362,8 @@ export function PurchaseInvoice() {
   };
 
   const colWidths = {
-    sno: '40px', productCode: '90px', brand: '130px', product: 'minmax(200px, 1fr)', batch: '90px', unit: '70px',
-    primaryOpeningQty: '100px', secOpeningQty: '100px',
+    sno: '40px', productCode: '90px', brand: '130px', product: 'minmax(200px, 1fr)', batch: '90px', 
+    primaryOpeningQty: '100px', pUnit: '70px', secOpeningQty: '100px', sUnit: '70px',
     hsn: '80px', gst: '80px', freeQty: '80px',
     mrp: '80px', purchasePrice: '90px', salePrice: '90px', wsPrice: '90px',
     price: '100px', disc1: '110px', disc2: '110px', imei: '120px', amount: '100px', action: '80px'
@@ -702,9 +708,10 @@ export function PurchaseInvoice() {
                 </div>
               </div>
               <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">BATCH NO</div>
-              {settings.showUnit && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">UNIT</div>}
-              {settings.primaryOpeningQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight"><span>PRIMARY</span><span>OP. QTY</span></div>}
-              {settings.secOpeningQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight"><span>SEC</span><span>OP. QTY</span></div>}
+              {settings.primaryOpeningQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">P.QTY</div>}
+              {settings.pUnit && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">P.Unit</div>}
+              {settings.secOpeningQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">S.QTY</div>}
+              {settings.sUnit && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">S.Unit</div>}
               {settings.showHSN && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center text-teal-300 hover:bg-gray-700 transition-colors">HSN</div>}
               {settings.showGST && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center text-teal-300 hover:bg-gray-700 transition-colors">GST %</div>}
               {settings.showFreeQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold text-[#ffc107] flex items-center justify-center hover:bg-gray-700 transition-colors">FREE</div>}
@@ -827,26 +834,24 @@ export function PurchaseInvoice() {
                   )}
                 </div>
 
-                {settings.showUnit && (
-                  <div className="border-r border-gray-200 p-1 flex items-center justify-center relative">
-                    <input 
-                      type="text" 
-                      value={row.displayUnit || row.unit || ''} 
-                      onChange={(e) => updateRow(idx, 'unit', e.target.value)} 
-                      placeholder="Unit"
-                      className={`w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center ${row.productId ? 'bg-gray-50 text-gray-700 font-bold select-none cursor-not-allowed' : 'bg-white'}`}
-                      readOnly={!!row.productId}
-                    />
-                  </div>
-                )}
                 {settings.primaryOpeningQty && (
                   <div className="border-r border-gray-200 p-1">
                      <input type="number" placeholder="0" value={row.primaryOpeningQty} onChange={(e) => updateRow(idx, 'primaryOpeningQty', e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" />
                   </div>
                 )}
+                {settings.pUnit && (
+                  <div className="border-r border-gray-200 p-1 flex items-center justify-center">
+                    <input type="text" value={row.pUnit || ''} onChange={(e) => updateRow(idx, 'pUnit', e.target.value)} placeholder="Unit" className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center bg-white" />
+                  </div>
+                )}
                 {settings.secOpeningQty && (
                   <div className="border-r border-gray-200 p-1">
                      <input type="number" placeholder="0" value={row.secOpeningQty} onChange={(e) => updateRow(idx, 'secOpeningQty', e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" />
+                  </div>
+                )}
+                {settings.sUnit && (
+                  <div className="border-r border-gray-200 p-1 flex items-center justify-center">
+                    <input type="text" value={row.sUnit || ''} onChange={(e) => updateRow(idx, 'sUnit', e.target.value)} placeholder="Unit" className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center bg-white" />
                   </div>
                 )}
                 {settings.showHSN && (
@@ -1131,8 +1136,25 @@ export function PurchaseInvoice() {
         isOpen={isProductModalOpen} 
         onClose={() => { setIsProductModalOpen(false); setEditingProduct(null); }}
         editData={editingProduct}
-        onSave={(newProduct) => {
-          fetchData(); // Refresh products list
+        onSave={async (newProduct) => {
+          try {
+            const payload = {
+              ...newProduct,
+              sku: newProduct.sku || `SKU${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`,
+              price: parseFloat(newProduct.price) || 0,
+              mrp: parseFloat(newProduct.mrp) || 0,
+              stock: parseInt(newProduct.qty) || 0,
+            };
+            if (editingProduct) {
+              await apiClient.put(`/products/${editingProduct.id}`, payload);
+            } else {
+              await apiClient.post('/products', payload);
+            }
+            fetchData(); // Refresh products list
+          } catch (error) {
+            console.error('Failed to save product:', error);
+            alert('Failed to save product');
+          }
         }}
       />
 

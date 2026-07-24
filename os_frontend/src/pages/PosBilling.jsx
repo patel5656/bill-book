@@ -226,10 +226,14 @@ export function PosBilling() {
       return;
     }
 
-    const filtered = products.filter(p => 
-      p.name.toLowerCase().includes(text.toLowerCase()) || 
-      (p.barcode && p.barcode.toLowerCase().includes(text.toLowerCase()))
-    ).slice(0, 10);
+    const query = text.trim().toLowerCase();
+
+    const filtered = products
+      .filter(p => 
+        (p.name && p.name.toLowerCase().startsWith(query)) || 
+        (p.barcode && p.barcode.toLowerCase().startsWith(query))
+      )
+      .sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
     
     setProductSuggestions(filtered);
     setShowProductSuggestions(true);
@@ -247,11 +251,14 @@ export function PosBilling() {
 
   const handleBarcodeSubmit = (e) => {
     e.preventDefault();
-    if (!barcodeInput.trim()) return;
+    const query = barcodeInput.trim();
+    if (!query) return;
 
-    // Find product (Exact match for barcode, or first match for name if no exact barcode)
-    const exactBarcodeMatch = products.find(p => p.barcode === barcodeInput.trim());
-    const product = exactBarcodeMatch || products.find(p => p.name.toLowerCase().includes(barcodeInput.toLowerCase()));
+    // Find product (Exact match for barcode, or prefix/startsWith match for name)
+    const exactBarcodeMatch = products.find(p => p.barcode === query);
+    const product = exactBarcodeMatch || 
+      products.find(p => p.name && p.name.toLowerCase().startsWith(query.toLowerCase())) ||
+      products.find(p => p.name && p.name.toLowerCase().includes(query.toLowerCase()));
     
     if (product) {
       addToCart(product);
@@ -474,7 +481,7 @@ export function PosBilling() {
                   <Search className="w-5 h-5" />
                 </button>
                 {showProductSuggestions && productSuggestions.length > 0 && (
-                  <div className="absolute top-full left-0 w-full bg-white border border-gray-300 shadow-lg z-50 rounded-b-[4px] max-h-[250px] overflow-y-auto custom-scrollbar">
+                  <div className="absolute top-full left-0 w-full bg-white border-2 border-indigo-500 shadow-xl z-50 rounded-b-[6px] max-h-[160px] overflow-y-scroll pos-product-scroll">
                     {productSuggestions.map(p => (
                       <div
                         key={p.id}

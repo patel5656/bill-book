@@ -70,25 +70,18 @@ export function SettingsDrawer({ isOpen, onClose }) {
                <ToggleSetting label="Show Discount 2" checked={settings.showDiscount2} onChange={() => toggleSetting('showDiscount2')} />
                <ToggleSetting label="Hide Total Discount" checked={settings.hideTotalDiscount} onChange={() => toggleSetting('hideTotalDiscount')} />
                <ToggleSetting label="Hide Fright Charge" checked={settings.hideFreightCharge} onChange={() => toggleSetting('hideFreightCharge')} />
-               <ToggleSetting label="Show Unit" checked={settings.showUnit} onChange={() => toggleSetting('showUnit')} />
-               <ToggleSetting label="Primary Opening Qty" checked={settings.primaryOpeningQty} onChange={() => toggleSetting('primaryOpeningQty')} />
-               <ToggleSetting label="Sec Opening Qty" checked={settings.secOpeningQty} onChange={() => toggleSetting('secOpeningQty')} />
+               <ToggleSetting label="P.QTY" checked={settings.primaryOpeningQty} onChange={() => toggleSetting('primaryOpeningQty')} />
+               <ToggleSetting label="P.Unit" checked={settings.pUnit} onChange={() => toggleSetting('pUnit')} />
+               <ToggleSetting label="S.QTY" checked={settings.secOpeningQty} onChange={() => toggleSetting('secOpeningQty')} />
+               <ToggleSetting label="S.Unit" checked={settings.sUnit} onChange={() => toggleSetting('sUnit')} />
                <ToggleSetting label="Show Warning" checked={settings.showWarning} onChange={() => toggleSetting('showWarning')} />
                <ToggleSetting label="Negative Stock Lock" checked={settings.negativeStockLock} onChange={() => toggleSetting('negativeStockLock')} />
                <ToggleSetting label="Use Product Code" checked={settings.useProductCode} onChange={() => toggleSetting('useProductCode')} />
-               <ToggleSetting label="Use Barcode" checked={settings.useBarcode} onChange={() => toggleSetting('useBarcode')} />
-               <ToggleSetting label="Use Points" checked={settings.usePoints} onChange={() => toggleSetting('usePoints')} />
-               <ToggleSetting label="Use Store" checked={settings.useStore} onChange={() => toggleSetting('useStore')} />
                <ToggleSetting label="Manual Qty" checked={settings.manualQty} onChange={() => toggleSetting('manualQty')} />
-               <ToggleSetting label="Qty-wise Rate" checked={settings.qtyWiseRate} onChange={() => toggleSetting('qtyWiseRate')} />
-               <ToggleSetting label="Category-wise Discount" checked={settings.categoryWiseDiscount} onChange={() => toggleSetting('categoryWiseDiscount')} />
                <ToggleSetting label="Sale by Commission" checked={settings.saleByCommission} onChange={() => toggleSetting('saleByCommission')} />
                <ToggleSetting label="Manufacture" checked={settings.manufacture} onChange={() => toggleSetting('manufacture')} />
-               <ToggleSetting label="Single Payment Mode" checked={settings.singlePaymentMode} onChange={() => toggleSetting('singlePaymentMode')} />
                <ToggleSetting label="Set Reminder Date" checked={settings.setReminderDate} onChange={() => toggleSetting('setReminderDate')} />
-               <ToggleSetting label="Auto Credit Invoice" checked={settings.autoCreditInvoice} onChange={() => toggleSetting('autoCreditInvoice')} />
                <ToggleSetting label="Customer-wise Rate" checked={settings.customerWiseRate} onChange={() => toggleSetting('customerWiseRate')} />
-               <ToggleSetting label="Default Cash Payment" checked={settings.defaultCashPayment} onChange={() => toggleSetting('defaultCashPayment')} />
                <ToggleSetting label="Show IMEI" checked={settings.showIMEI} onChange={() => toggleSetting('showIMEI')} />
                <ToggleSetting label="Show Free" checked={settings.showFreeQty} onChange={() => toggleSetting('showFreeQty')} />
                <ToggleSetting label="Manage Variants" checked={settings.manageVariants} onChange={() => {

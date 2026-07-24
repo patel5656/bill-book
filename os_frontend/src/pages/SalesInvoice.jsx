@@ -7,7 +7,7 @@ import {
 import { cn } from '../utils';
 import { useAuditLog } from '../context/AuditLogContext';
 import { ImportInvoiceAIModal } from '../components/ImportInvoiceAIModal';
-import { ProductMasterModal } from '../components/ProductMasterModal';
+import { ItemMasterModal } from '../components/ItemMasterModal';
 import { ProductSelectDropdown } from '../components/ProductSelectDropdown';
 import { useSettings } from '../context/SettingsContext';
 import apiClient from '../api/apiClient';
@@ -89,6 +89,33 @@ export function SalesInvoice() {
   const [customerInput, setCustomerInput] = useState("");
   const [remark, setRemark] = useState("");
   const [customerStats, setCustomerStats] = useState(null);
+  
+  const [isCustomerDropdownOpen, setIsCustomerDropdownOpen] = useState(false);
+  const customerDropdownRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (customerDropdownRef.current && !customerDropdownRef.current.contains(event.target)) {
+        setIsCustomerDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const handleDeleteCustomer = async (id, name) => {
+    if (!window.confirm(`Are you sure you want to delete customer ${name}?`)) return;
+    try {
+      await apiClient.delete(`/customers/${id}`);
+      fetchData();
+      if (selectedCustomerId === id) {
+        setSelectedCustomerId("");
+        setCustomerInput("");
+      }
+    } catch (error) {
+      alert(error.response?.data?.message || "Failed to delete customer.");
+    }
+  };
 
   useEffect(() => {
     if (selectedCustomerId) {
@@ -205,9 +232,12 @@ export function SalesInvoice() {
         price: 0,
         taxRate: 0,
         hsn: "",
+        hsn: "",
         unit: "",
         primaryOpeningQty: "",
-        secOpeningQty: ""
+        pUnit: "",
+        secOpeningQty: "",
+        sUnit: ""
       };
       setRows(newRows);
       return;
@@ -236,7 +266,9 @@ export function SalesInvoice() {
         hsn: product.hsnCode || '',
         unit: product.salesUnit || product.baseUnit || '',
         primaryOpeningQty: product.stock || 0,
+        pUnit: product.baseUnit || product.purchaseUnit || '',
         secOpeningQty: product.secOpeningQty || 0,
+        sUnit: product.salesUnit || '',
         brandName: ""
       };
       setRows(newRows);
@@ -255,7 +287,9 @@ export function SalesInvoice() {
       newRows[index].hsn = "";
       newRows[index].unit = "";
       newRows[index].primaryOpeningQty = 0;
+      newRows[index].pUnit = "";
       newRows[index].secOpeningQty = 0;
+      newRows[index].sUnit = "";
     }
     
     setRows(newRows);
@@ -370,7 +404,7 @@ export function SalesInvoice() {
   const finalCalculatedAmount = tempFinalAmount + calculatedTcsAmt;
 
   const allColumnIds = [
-    'sno', 'productCode', 'brand', 'product', 'batch', 'unit', 'primaryOpeningQty', 'secOpeningQty', 
+    'sno', 'productCode', 'brand', 'product', 'batch', 'primaryOpeningQty', 'pUnit', 'secOpeningQty', 'sUnit', 
     'hsn', 'gst', 'freeQty', 'mrp', 
     'salePrice', 'wsPrice', 'price', 'disc1', 'disc2', 'imei', 'amount', 'action'
   ];
@@ -378,8 +412,9 @@ export function SalesInvoice() {
   
   const colVisible = {
     sno: true, productCode: settings.showProductCode, brand: settings.showCompany, product: true,
-    batch: settings.showBatchNo, unit: settings.showUnit,
-    primaryOpeningQty: settings.primaryOpeningQty, secOpeningQty: settings.secOpeningQty,
+    batch: settings.showBatchNo, 
+
+    primaryOpeningQty: settings.primaryOpeningQty, pUnit: settings.pUnit, secOpeningQty: settings.secOpeningQty, sUnit: settings.sUnit,
     hsn: settings.showHSN, gst: settings.showGST, freeQty: settings.showFreeQty,
     mrp: settings.showMRP,
     salePrice: false,
@@ -389,8 +424,8 @@ export function SalesInvoice() {
   };
 
   const colWidths = {
-    sno: '40px', productCode: '90px', brand: '130px', product: 'minmax(200px, 1fr)', batch: '90px', unit: '70px',
-    primaryOpeningQty: '100px', secOpeningQty: '100px',
+    sno: '40px', productCode: '90px', brand: '130px', product: 'minmax(200px, 1fr)', batch: '90px', 
+    primaryOpeningQty: '100px', pUnit: '70px', secOpeningQty: '100px', sUnit: '70px',
     hsn: '80px', gst: '80px', freeQty: '80px',
     mrp: '80px', salePrice: '90px', wsPrice: '90px',
     price: '100px', disc1: '110px', disc2: '110px', imei: '120px', amount: '100px', action: '80px'
@@ -663,28 +698,77 @@ export function SalesInvoice() {
               <span className="text-[13px] font-bold text-[#dc3545] invisible md:visible absolute md:static left-1/2 -translate-x-1/2 top-4">Due Amount : {customerStats ? formatAmount(customerStats.dueAmount) : formatAmount(0)}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex-1 flex items-center relative">
+              <div className="flex-1 flex items-center relative" ref={customerDropdownRef}>
                 <input 
-                  list="customer-options"
                   value={customerInput}
+                  onFocus={() => setIsCustomerDropdownOpen(true)}
                   onChange={(e) => {
                     setCustomerInput(e.target.value);
-                    const matched = customers.find(c => `${c.name} - ${c.phone}`.toLowerCase() === e.target.value.toLowerCase());
-                    if (matched) setSelectedCustomerId(matched.id);
-                    else setSelectedCustomerId("");
+                    setIsCustomerDropdownOpen(true);
+                    if (e.target.value === '') setSelectedCustomerId('');
                   }}
                   placeholder="Select Customer..."
-                  className="w-full min-w-0 border border-gray-300 border-r-0 rounded-l-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5] bg-white text-gray-800"
+                  className="w-full min-w-0 border border-gray-300 border-r-0 rounded-l-[3px] px-3 py-1.5 text-[14px] focus:outline-none focus:border-[#4F46E5] bg-[#e3f2fd] text-gray-800 placeholder-gray-500"
                 />
-                <datalist id="customer-options">
-                  <option value="Select Customer" />
-                  {customers.map(c => (
-                    <option key={c.id} value={`${c.name} - ${c.phone}`} />
-                  ))}
-                </datalist>
+                <div className="absolute right-[45px] flex items-center gap-1 pr-1">
+                  {customerInput && (
+                    <button 
+                      onClick={() => {
+                        setCustomerInput('');
+                        setSelectedCustomerId('');
+                        setIsCustomerDropdownOpen(true);
+                      }}
+                      className="text-gray-400 hover:text-gray-600"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setIsCustomerDropdownOpen(!isCustomerDropdownOpen)}
+                    className="text-gray-400 hover:text-gray-600"
+                  >
+                    <ChevronDown className="w-4 h-4" />
+                  </button>
+                </div>
+                {isCustomerDropdownOpen && (
+                  <div className="absolute top-full left-0 right-0 mt-1 border border-gray-200 shadow-lg z-50 max-h-60 overflow-y-auto">
+                    {customers
+                      .filter(c => c.name.toLowerCase().includes(customerInput.toLowerCase()) || (c.phone && c.phone.includes(customerInput)))
+                      .map(c => (
+                        <div 
+                          key={c.id}
+                          className="px-3 py-2 cursor-pointer hover:opacity-90 border-b border-gray-300 bg-[#e3f2fd]"
+                          onClick={() => {
+                            setCustomerInput(c.name);
+                            setSelectedCustomerId(c.id);
+                            setIsCustomerDropdownOpen(false);
+                          }}
+                        >
+                          <div className="flex justify-between items-center mb-1">
+                            <span className="font-bold text-[14px] text-gray-800">{c.name}</span>
+                            <span className="text-[14px] text-gray-800">{c.balance || 0}</span>
+                          </div>
+                          <div className="flex justify-between items-center text-[12px] text-gray-700">
+                            <div>
+                              <span className="font-bold">City :</span>{c.city || ''} <span className="font-bold ml-1">Mobile No :</span>{c.phone || c.mobile || ''} <span className="font-bold ml-1">drug liecence:</span>{c.drugLicense || ''}
+                            </div>
+                            <div className="flex gap-2">
+                              <Edit className="w-4 h-4 text-[#17a2b8] cursor-pointer hover:text-[#138496]" onClick={(e) => { e.stopPropagation(); navigate(`/admin/customer_master?edit=${c.id}`); }} />
+                              <Trash2 className="w-4 h-4 text-red-500 cursor-pointer hover:text-red-700" onClick={(e) => { e.stopPropagation(); handleDeleteCustomer(c.id, c.name); }} />
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    {customers.filter(c => c.name.toLowerCase().includes(customerInput.toLowerCase()) || (c.phone && c.phone.includes(customerInput))).length === 0 && (
+                      <div className="px-3 py-2 text-[13px] text-gray-500 text-center bg-[#e3f2fd]">
+                        No customers found
+                      </div>
+                    )}
+                  </div>
+                )}
                 <button 
-                  onClick={() => alert("Search triggered")}
-                  className="bg-[#4F46E5] hover:bg-[#4338ca] text-white px-3 py-1.5 border border-[#4F46E5] rounded-r-[3px] transition-colors"
+                  onClick={() => setIsCustomerDropdownOpen(true)}
+                  className="bg-[#17a2b8] hover:bg-[#138496] text-white px-3 py-1.5 border border-[#17a2b8] rounded-r-[3px] transition-colors"
                 >
                   <Search className="w-4 h-4" />
                 </button>
@@ -803,13 +887,11 @@ export function SalesInvoice() {
                   BATCH NO
                 </div>
               )}
-              {settings.showUnit && (
-                <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center">
-                  UNIT
-                </div>
-              )}
-              {settings.primaryOpeningQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight"><span>PRIMARY</span><span>OP. QTY</span></div>}
-              {settings.secOpeningQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight"><span>SEC</span><span>OP. QTY</span></div>}
+
+              {settings.primaryOpeningQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">P.QTY</div>}
+              {settings.pUnit && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">P.Unit</div>}
+              {settings.secOpeningQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">S.QTY</div>}
+              {settings.sUnit && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">S.Unit</div>}
               {settings.showHSN && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center text-teal-300 hover:bg-gray-700 transition-colors">HSN</div>}
               {settings.showGST && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center text-teal-300 hover:bg-gray-700 transition-colors">GST %</div>}
               {settings.showFreeQty && (
@@ -943,26 +1025,25 @@ export function SalesInvoice() {
                   </div>
                 )}
 
-                {settings.showUnit && (
-                  <div className="border-r border-gray-200 p-1 flex items-center justify-center relative">
-                    <input 
-                      type="text" 
-                      value={row.displayUnit || row.unit || ''} 
-                      onChange={(e) => updateRow(idx, 'unit', e.target.value)} 
-                      placeholder="Unit"
-                      className={`w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center ${row.productId ? 'bg-gray-50 text-gray-700 font-bold select-none cursor-not-allowed' : 'bg-white'}`}
-                      readOnly={!!row.productId}
-                    />
-                  </div>
-                )}
+
                 {settings.primaryOpeningQty && (
                   <div className="border-r border-gray-200 p-1">
                      <input type="number" placeholder="0" value={row.primaryOpeningQty || ''} onChange={(e) => updateRow(idx, 'primaryOpeningQty', e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" />
                   </div>
                 )}
+                {settings.pUnit && (
+                  <div className="border-r border-gray-200 p-1 flex items-center justify-center">
+                    <input type="text" value={row.pUnit || ''} onChange={(e) => updateRow(idx, 'pUnit', e.target.value)} placeholder="Unit" className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center bg-white" />
+                  </div>
+                )}
                 {settings.secOpeningQty && (
                   <div className="border-r border-gray-200 p-1">
                      <input type="number" placeholder="0" value={row.secOpeningQty || ''} onChange={(e) => updateRow(idx, 'secOpeningQty', e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" />
+                  </div>
+                )}
+                {settings.sUnit && (
+                  <div className="border-r border-gray-200 p-1 flex items-center justify-center">
+                    <input type="text" value={row.sUnit || ''} onChange={(e) => updateRow(idx, 'sUnit', e.target.value)} placeholder="Unit" className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center bg-white" />
                   </div>
                 )}
 
@@ -1313,13 +1394,31 @@ export function SalesInvoice() {
         onClose={() => setIsImportModalOpen(false)} 
       />
       
-      <ProductMasterModal 
+      <ItemMasterModal 
         isOpen={isProductModalOpen} 
         onClose={() => { setIsProductModalOpen(false); setEditingProduct(null); }}
-        editProduct={editingProduct}
-        onSubmit={(newProduct) => {
-          fetchData(); // Refresh products list
+        editData={editingProduct}
+        onSave={async (newProduct) => {
+          try {
+            const payload = {
+              ...newProduct,
+              sku: newProduct.sku || `SKU${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`,
+              price: parseFloat(newProduct.price) || 0,
+              mrp: parseFloat(newProduct.mrp) || 0,
+              stock: parseInt(newProduct.qty) || 0,
+            };
+            if (editingProduct) {
+              await apiClient.put(`/products/${editingProduct.id}`, payload);
+            } else {
+              await apiClient.post('/products', payload);
+            }
+            fetchData(); // Refresh products list
+          } catch (error) {
+            console.error('Failed to save product:', error);
+            alert('Failed to save product');
+          }
         }}
+        products={products}
       />
 
       {/* Batch Details Modal */}
