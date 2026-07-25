@@ -26,6 +26,7 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
   const [baseUnit, setBaseUnit] = useState('');
   const [purchaseUnit, setPurchaseUnit] = useState('');
   const [salesUnit, setSalesUnit] = useState('');
+  const [conversionRate, setConversionRate] = useState('');
   const [lowStockAlert, setLowStockAlert] = useState('');
   const [reorderLevel, setReorderLevel] = useState('');
   const [openingStockRate, setOpeningStockRate] = useState('');
@@ -231,6 +232,7 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
         setBaseUnit(editData.baseUnit || '');
         setPurchaseUnit(editData.purchaseUnit || '');
         setSalesUnit(editData.salesUnit || '');
+        setConversionRate(editData.conversionRate?.toString() || '');
         setLowStockAlert(editData.lowStockAlert?.toString() || '');
         setReorderLevel(editData.reorderLevel?.toString() || '');
         setOpeningStockRate(editData.openingStockRate?.toString() || '');
@@ -262,7 +264,7 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
       } else {
         setName(''); setSku(''); setCategory(''); setBrand(''); setMrp(''); setPrice(''); setQty(''); setDescription(''); setBarcode(''); setIsActive(true); setDynamicValues({}); setEnableImei(false);
         setMemorySize(''); setColorVariant(''); setDesignModel('');
-        setTax(''); setHsnCode(''); setPurchasePrice(''); setWholesalePrice(''); setCreditSalePrice(''); setBaseUnit(''); setPurchaseUnit(''); setSalesUnit(''); setLowStockAlert(''); setReorderLevel(''); setOpeningStockRate(''); setSecQty(''); setWarehouse(''); setEnableBatch(false); setEnableExpiry(false); setHasBom(false); setQtySlabs([]); setBomName(''); setIsMultiLevel(false); setBomRecipe([]); setTempRawMaterial(''); setTempQty(''); setSyncOnline(false); setOnlineProductName(''); setOnlineProductDesc(''); setOnlineSalePrice(''); setEcommerceCategory(''); setImagePreview(null);
+        setTax(''); setHsnCode(''); setPurchasePrice(''); setWholesalePrice(''); setCreditSalePrice(''); setBaseUnit(''); setPurchaseUnit(''); setSalesUnit(''); setConversionRate(''); setLowStockAlert(''); setReorderLevel(''); setOpeningStockRate(''); setSecQty(''); setWarehouse(''); setEnableBatch(false); setEnableExpiry(false); setHasBom(false); setQtySlabs([]); setBomName(''); setIsMultiLevel(false); setBomRecipe([]); setTempRawMaterial(''); setTempQty(''); setSyncOnline(false); setOnlineProductName(''); setOnlineProductDesc(''); setOnlineSalePrice(''); setEcommerceCategory(''); setImagePreview(null);
         setSubItemsList([]);
         setVariantInput({ size: '', color: '', qty: '', barcode: '', mrp: '', price: '' });
         setEditingVariantIdx(null);
@@ -1286,11 +1288,15 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
           units={unitList.map(u => u.name)}
           initialPrimary={baseUnit}
           initialSecondary={purchaseUnit}
-          onSave={(primary, secondary) => {
+          initialConversionRate={conversionRate}
+          onSave={(primary, secondary, rate) => {
             setBaseUnit(primary);
             if (secondary) {
               setPurchaseUnit(secondary);
               setSalesUnit(secondary);
+            }
+            if (rate) {
+              setConversionRate(rate);
             }
             setIsSelectUnitsModalOpen(false);
           }}

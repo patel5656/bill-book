@@ -109,7 +109,10 @@ export function ProductSelectDropdown({ products, value, onChange, onEdit, onDel
       });
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (highlightedIndex >= 0 && highlightedIndex < filteredProducts.length) {
+      if (filteredProducts.length === 0 && searchTerm.trim()) {
+        onEdit({ name: searchTerm });
+        setIsOpen(false);
+      } else if (highlightedIndex >= 0 && highlightedIndex < filteredProducts.length) {
         handleSelect(filteredProducts[highlightedIndex].id);
       }
     } else if (e.key === 'Escape') {

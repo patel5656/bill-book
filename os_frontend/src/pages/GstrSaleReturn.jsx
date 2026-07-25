@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Truck, FileText, Share2, MessageCircle, Upload, Download, ExternalLink } from 'lucide-react';
+import { Truck, FileText, Share2, MessageCircle, Upload, Download, ExternalLink, X } from 'lucide-react';
 import apiClient from '../api/apiClient';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -10,10 +10,13 @@ export function GstrSaleReturn() {
   const [data, setData] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [period, setPeriod] = useState('All');
+  const [period, setPeriod] = useState('This Month');
   const [filterByParty, setFilterByParty] = useState(false);
   const [selectedParty, setSelectedParty] = useState('');
   const [showHsnWise, setShowHsnWise] = useState(false);
+  const [isCustomRangeModalOpen, setIsCustomRangeModalOpen] = useState(false);
+  const [customStartDate, setCustomStartDate] = useState('');
+  const [customEndDate, setCustomEndDate] = useState('');
 
   useEffect(() => {
     fetchData();
@@ -41,7 +44,7 @@ export function GstrSaleReturn() {
   };
 
   const isDateInPeriod = (dateStr, selectedPeriod) => {
-    if (selectedPeriod === 'All') return true;
+    if (selectedPeriod === '' || selectedPeriod === 'Select') return false;
     const date = new Date(dateStr);
     const now = new Date();
     
@@ -57,17 +60,20 @@ export function GstrSaleReturn() {
         const dateQuarter = Math.floor(date.getMonth() / 3);
         return currentQuarter === dateQuarter && date.getFullYear() === now.getFullYear();
       }
-      case 'This Year': {
-        const currentYear = now.getFullYear();
-        let fiscalYearStart, fiscalYearEnd;
-        if (now.getMonth() >= 3) { // Apr - Dec
-          fiscalYearStart = new Date(currentYear, 3, 1);
-          fiscalYearEnd = new Date(currentYear + 1, 2, 31, 23, 59, 59);
-        } else { // Jan - Mar
-          fiscalYearStart = new Date(currentYear - 1, 3, 1);
-          fiscalYearEnd = new Date(currentYear, 2, 31, 23, 59, 59);
-        }
-        return date >= fiscalYearStart && date <= fiscalYearEnd;
+      case 'Last Quarter': {
+        const currentQuarter = Math.floor(now.getMonth() / 3) - 1;
+        const dateQuarter = Math.floor(date.getMonth() / 3);
+        const yearOffset = currentQuarter < 0 ? -1 : 0;
+        const targetQuarter = currentQuarter < 0 ? 3 : currentQuarter;
+        return targetQuarter === dateQuarter && date.getFullYear() === now.getFullYear() + yearOffset;
+      }
+      case 'Custom Range': {
+        if (!customStartDate || !customEndDate) return false;
+        const start = new Date(customStartDate);
+        start.setHours(0, 0, 0, 0);
+        const end = new Date(customEndDate);
+        end.setHours(23, 59, 59, 999);
+        return date >= start && date <= end;
       }
       default:
         return true;
@@ -93,20 +99,22 @@ export function GstrSaleReturn() {
         endDate = new Date(now.getFullYear(), quarterMonth + 3, 0);
         break;
       }
-      case 'This Year': {
-        const currentYear = now.getFullYear();
-        if (now.getMonth() >= 3) {
-          startDate = new Date(currentYear, 3, 1);
-          endDate = new Date(currentYear + 1, 2, 31);
-        } else {
-          startDate = new Date(currentYear - 1, 3, 1);
-          endDate = new Date(currentYear, 2, 31);
-        }
+      case 'Last Quarter': {
+        const quarterMonth = Math.floor(now.getMonth() / 3) * 3 - 3;
+        startDate = new Date(now.getFullYear(), quarterMonth, 1);
+        endDate = new Date(now.getFullYear(), quarterMonth + 3, 0);
         break;
       }
-      case 'All':
+      case 'Custom Range': {
+        if (!customStartDate || !customEndDate) return 'Select Date Range';
+        startDate = new Date(customStartDate);
+        endDate = new Date(customEndDate);
+        break;
+      }
+      case '':
+      case 'Select':
       default:
-        return 'All Time';
+        return 'Select a period';
     }
     
     const formatDateStr = (d) => {
@@ -363,14 +371,20 @@ export function GstrSaleReturn() {
           <label className="text-[13px] font-bold text-gray-800">Select Period</label>
           <select 
             value={period}
-            onChange={(e) => setPeriod(e.target.value)}
+            onChange={(e) => {
+              setPeriod(e.target.value);
+              if (e.target.value === 'Custom Range') {
+                setIsCustomRangeModalOpen(true);
+              }
+            }}
             className="h-[32px] border border-gray-300 rounded-[3px] px-2 text-[13px] outline-none text-gray-700 bg-white cursor-pointer"
           >
-            <option value="All">All Time</option>
+            <option value="">Select</option>
             <option value="This Month">This Month</option>
             <option value="Last Month">Last Month</option>
             <option value="This Quarter">This Quarter</option>
-            <option value="This Year">This Year</option>
+            <option value="Last Quarter">Last Quarter</option>
+            <option value="Custom Range">Custom Range</option>
           </select>
         </div>
 
@@ -505,6 +519,65 @@ export function GstrSaleReturn() {
           </div>
         </div>
       </div>
+
+      {/* Custom Range Modal */}
+      {isCustomRangeModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40">
+          <div className="bg-white rounded-sm shadow-xl w-full max-w-[450px] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
+            {/* Header */}
+            <div className="bg-[#17a2b8] flex items-center justify-between pl-4 pr-1 py-1.5">
+              <h2 className="text-[15px] text-white font-medium">Select Date Range</h2>
+              <button 
+                onClick={() => setIsCustomRangeModalOpen(false)}
+                className="text-[#dc3545] hover:text-[#c82333] transition-colors p-1"
+              >
+                <X className="w-6 h-6 stroke-[3px]" />
+              </button>
+            </div>
+            
+            {/* Body */}
+            <div className="p-6">
+              <div className="flex flex-col sm:flex-row gap-4">
+                <div className="flex-1 flex flex-col gap-1">
+                  <label className="text-[14px] font-bold text-gray-800">From Date</label>
+                  <input 
+                    type="date"
+                    value={customStartDate}
+                    onChange={(e) => setCustomStartDate(e.target.value)}
+                    className="w-full border border-gray-300 rounded-[3px] px-3 py-1.5 text-[14px] outline-none focus:border-blue-500 bg-[#a6cdec]"
+                  />
+                </div>
+                <div className="flex-1 flex flex-col gap-1">
+                  <label className="text-[14px] font-bold text-gray-800">To Date</label>
+                  <input 
+                    type="date"
+                    value={customEndDate}
+                    onChange={(e) => setCustomEndDate(e.target.value)}
+                    className="w-full border border-gray-300 rounded-[3px] px-3 py-1.5 text-[14px] outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="bg-white px-5 py-3 flex justify-end gap-2 border-t border-gray-100">
+              <button 
+                onClick={() => {
+                  if (customStartDate && customEndDate) {
+                    setIsCustomRangeModalOpen(false);
+                    // Filter happens automatically via isDateInPeriod when period is "Custom Range"
+                  } else {
+                    alert("Please select both dates");
+                  }
+                }}
+                className="bg-[#28a745] hover:bg-[#218838] text-white px-4 py-[7px] rounded-[3px] text-[14px] font-medium transition-colors"
+              >
+                Search
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Footer Buttons */}
       <div className="fixed bottom-0 left-0 md:left-[220px] right-0 bg-white/90 backdrop-blur-sm border-t border-gray-200 p-2 sm:p-3 footer-btns z-40 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)]">

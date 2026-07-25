@@ -66,6 +66,15 @@ export function CustomerOutstanding() {
             id: c.id,
             name: c.name || 'Unknown',
             city: c.city || 'N/A',
+            address: c.address || '',
+            state: c.state || '',
+            pinCode: c.pinCode || '',
+            email: c.emailAddress || '',
+            otherMobileNo: c.otherMobileNo || '',
+            gstin: c.gstin || '',
+            joiningDate: c.joiningDate || '',
+            partyLimit: c.partyLimit || '',
+            loyaltyPoints: c.loyaltyPoints || '',
             invoiceNo: '-', // No invoice no at customer level
             dueAmount: balance,
             balance: balance,
@@ -197,14 +206,53 @@ export function CustomerOutstanding() {
             ) : filtered.map((c, idx) => (
               <div key={c.id} className="bg-white border border-gray-200 rounded shadow-sm hover:shadow-md transition-shadow">
                 <div className="flex justify-between items-start p-4">
-                  <div className="flex flex-col gap-0.5">
-                    <h3 className="text-[#0d6efd] text-[15px] font-medium uppercase">{c.name}</h3>
-                    <span className="text-[#0d6efd] text-[13px]">{c.mobile ? `+91 ${c.mobile}` : ''}</span>
-                    <span className="text-gray-600 text-[13px] uppercase mt-0.5">{c.city}</span>
+                  <div className="flex-1 flex flex-col gap-3 min-w-0">
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <h3 className="text-[#0d6efd] text-[15px] font-medium uppercase truncate">{c.name}</h3>
+                      <span className="text-[#0d6efd] text-[13px] truncate">{c.mobile ? `+91 ${c.mobile}` : ''}</span>
+                      <span className="text-gray-600 text-[13px] uppercase mt-0.5 truncate">{c.city}</span>
+                    </div>
+                    
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 bg-[#f8f9fa] rounded-[4px] p-3 border border-gray-200">
+                      {(c.email || c.otherMobileNo) && (
+                        <div className="flex flex-col">
+                          <span className="text-[10px] text-gray-500 uppercase font-bold tracking-wider mb-0.5">Contact Info</span>
+                          {c.email && <span className="text-[12px] text-gray-800 truncate" title={c.email}>{c.email}</span>}
+                          {c.otherMobileNo && <span className="text-[12px] text-gray-800">Alt: {c.otherMobileNo}</span>}
+                        </div>
+                      )}
+                      
+                      {(c.gstin || c.partyLimit) && (
+                        <div className="flex flex-col">
+                          <span className="text-[10px] text-gray-500 uppercase font-bold tracking-wider mb-0.5">Business Info</span>
+                          {c.gstin && <span className="text-[12px] text-gray-800">GST: {c.gstin}</span>}
+                          {c.partyLimit && c.partyLimit !== '0' && <span className="text-[12px] text-gray-800">Limit: {c.partyLimit}</span>}
+                        </div>
+                      )}
+                      
+                      {(c.joiningDate || c.loyaltyPoints) && (
+                        <div className="flex flex-col">
+                          <span className="text-[10px] text-gray-500 uppercase font-bold tracking-wider mb-0.5">Account</span>
+                          {c.joiningDate && <span className="text-[12px] text-gray-800">Joined: {c.joiningDate}</span>}
+                          {c.loyaltyPoints && c.loyaltyPoints !== '0' && <span className="text-[12px] text-gray-800">Points: {c.loyaltyPoints}</span>}
+                        </div>
+                      )}
+                      
+                      {(c.address || c.state || c.pinCode) && (
+                        <div className="flex flex-col sm:col-span-2 md:col-span-1">
+                          <span className="text-[10px] text-gray-500 uppercase font-bold tracking-wider mb-0.5">Location</span>
+                          <span className="text-[12px] text-gray-800 line-clamp-2">
+                            {[c.address, c.state, c.pinCode].filter(Boolean).join(', ')}
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex flex-col items-end gap-1">
-                    <span className="text-[#dc3545] font-bold text-[16px]">{formatAmount(c.balance)}</span>
-                    <span className="text-gray-400 text-[12px]">{c.daysDue} days</span>
+
+                  <div className="flex flex-col items-end gap-0.5 ml-4 flex-shrink-0 text-right">
+                    <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Due Amount</span>
+                    <span className="text-[#dc3545] font-bold text-[16px] leading-tight">{formatAmount(c.balance)}</span>
+                    <span className="text-gray-400 text-[11px] font-medium">{c.daysDue} days</span>
                   </div>
                 </div>
                 

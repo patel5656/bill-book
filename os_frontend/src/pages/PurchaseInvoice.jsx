@@ -8,6 +8,8 @@ import { useSettings } from '../context/SettingsContext';
 import apiClient from '../api/apiClient';
 import { ItemMasterModal } from '../components/ItemMasterModal';
 import { ProductSelectDropdown } from '../components/ProductSelectDropdown';
+import { SupplierSelectDropdown } from '../components/SupplierSelectDropdown';
+import { PartyMasterModal } from '../components/PartyMasterModal';
 import { ImportInvoiceAIModal } from '../components/ImportInvoiceAIModal';
 
 // Inline Youtube SVG to avoid lucide-react export issues
@@ -61,6 +63,10 @@ export function PurchaseInvoice() {
   const [units, setUnits] = useState([]);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
+  
+  const [isSupplierModalOpen, setIsSupplierModalOpen] = useState(false);
+  const [editingSupplier, setEditingSupplier] = useState(null);
+
   const [selectedSupplierId, setSelectedSupplierId] = useState("");
   const [supplierInput, setSupplierInput] = useState("");
   const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
@@ -68,6 +74,12 @@ export function PurchaseInvoice() {
   const [activeBatchDropdownRow, setActiveBatchDropdownRow] = useState(null);
   const [activeUnitDropdownRow, setActiveUnitDropdownRow] = useState(null);
   const [tempBatchData, setTempBatchData] = useState({ batchNo: '', expDate: '', mfgDate: '' });
+  const [batchSettings, setBatchSettings] = useState({
+    dateFormat: 'DD/MM/YYYY', 
+    showExpiry: true,
+    showMfg: true,
+  });
+  const [isBatchSettingsOpen, setIsBatchSettingsOpen] = useState(false);
   const [remark, setRemark] = useState("");
   const [invoiceNo, setInvoiceNo] = useState("");
   const [customerStats, setCustomerStats] = useState(null);
@@ -97,9 +109,8 @@ export function PurchaseInvoice() {
 
   const fetchData = async () => {
     try {
-      // Assuming suppliers are kept in customers table or separate table. We fetch customers for now.
       const [custRes, prodRes, unitRes] = await Promise.all([
-        apiClient.get('/customers'), // Ideally /suppliers
+        apiClient.get('/customers?type=COMPANY'),
         apiClient.get('/products'),
         apiClient.get('/units')
       ]);
@@ -118,6 +129,39 @@ export function PurchaseInvoice() {
       fetchData();
     } catch (error) {
       alert(error.response?.data?.message || "Failed to delete product.");
+    }
+  };
+
+  const handleDeleteSupplier = async (supplierId) => {
+    if (!window.confirm("Are you sure you want to delete this supplier?")) return;
+    try {
+      await apiClient.delete(`/customers/${supplierId}`);
+      if (selectedSupplierId === supplierId) {
+        setSelectedSupplierId("");
+        setSupplierInput("");
+      }
+      fetchData();
+    } catch (error) {
+      alert(error.response?.data?.message || "Failed to delete supplier.");
+    }
+  };
+
+  const handleSaveSupplier = async (updatedSupplier) => {
+    try {
+      if (updatedSupplier.id) {
+        await apiClient.put(`/customers/${updatedSupplier.id}`, updatedSupplier);
+      } else {
+        const res = await apiClient.post(`/customers`, updatedSupplier);
+        if (res.data && res.data.data && res.data.data.id) {
+           setSelectedSupplierId(res.data.data.id);
+           setSupplierInput(res.data.data.name);
+        }
+      }
+      setIsSupplierModalOpen(false);
+      setEditingSupplier(null);
+      fetchData();
+    } catch (error) {
+      alert(error.response?.data?.message || "Failed to save supplier.");
     }
   };
 
@@ -204,9 +248,9 @@ export function PurchaseInvoice() {
         taxRate: product.tax || 0,
         hsn: product.hsnCode || '',
         unit: product.purchaseUnit || product.baseUnit || '',
-        primaryOpeningQty: product.stock || 0,
+        primaryOpeningQty: 1,
         pUnit: product.baseUnit || product.purchaseUnit || '',
-        secOpeningQty: product.secOpeningQty || 0,
+        secOpeningQty: 1,
         sUnit: product.salesUnit || '',
         brandName: ""
       };
@@ -596,28 +640,21 @@ export function PurchaseInvoice() {
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex-1 flex items-center">
-                <input 
-                  list="supplier-options"
-                  value={supplierInput}
-                  onChange={(e) => {
-                    setSupplierInput(e.target.value);
-                    const matched = suppliers.find(s => s.name.toLowerCase() === e.target.value.toLowerCase());
-                    if (matched) setSelectedSupplierId(matched.id);
-                    else setSelectedSupplierId("");
+              <div className="flex-1 flex items-center h-[32px]">
+                <SupplierSelectDropdown
+                  suppliers={suppliers}
+                  value={selectedSupplierId}
+                  onChange={(val) => {
+                    setSelectedSupplierId(val);
+                    const matched = suppliers.find(s => s.id === parseInt(val));
+                    setSupplierInput(matched ? matched.name : "");
                   }}
-                  placeholder="Select Supplier..."
-                  className="w-full min-w-0 border border-gray-300 border-r-0 rounded-l-[3px] px-3 py-1.5 text-[13px] focus:outline-none focus:border-[#4F46E5] bg-white text-gray-800 font-bold"
+                  onEdit={(s) => {
+                    setEditingSupplier(s);
+                    setIsSupplierModalOpen(true);
+                  }}
+                  onDelete={handleDeleteSupplier}
                 />
-                <datalist id="supplier-options">
-                  <option value="Select Supplier..." />
-                  {suppliers.map(c => (
-                    <option key={c.id} value={c.name} />
-                  ))}
-                </datalist>
-                <button className="bg-[#4F46E5] text-white px-3 py-1.5 border border-[#4F46E5] rounded-r-[3px]">
-                  <Search className="w-4 h-4" />
-                </button>
               </div>
               <button 
                 onClick={() => handleHoldInvoice()}
@@ -809,6 +846,15 @@ export function PurchaseInvoice() {
                       onChange={(e) => updateRow(idx, 'batchNo', e.target.value)}
                       onClick={() => setActiveBatchDropdownRow(idx)}
                       onBlur={() => setTimeout(() => setActiveBatchDropdownRow(null), 200)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && row.batchNo) {
+                          e.preventDefault();
+                          setActiveBatchDropdownRow(null);
+                          setActiveBatchRow(idx);
+                          setTempBatchData({ batchNo: row.batchNo || '', expDate: row.expDate || '', mfgDate: row.mfgDate || '' });
+                          setIsBatchModalOpen(true);
+                        }
+                      }}
                       placeholder="Batch No" 
                       className="w-full h-full bg-transparent text-[12px] outline-none text-gray-800 font-bold" 
                     />
@@ -824,7 +870,7 @@ export function PurchaseInvoice() {
                           e.stopPropagation();
                           setActiveBatchDropdownRow(null);
                           setActiveBatchRow(idx);
-                          setTempBatchData({ batchNo: row.batchNo || '', expDate: row.expDate || '' });
+                          setTempBatchData({ batchNo: row.batchNo || '', expDate: row.expDate || '', mfgDate: row.mfgDate || '' });
                           setIsBatchModalOpen(true);
                         }}
                       >
@@ -1163,48 +1209,128 @@ export function PurchaseInvoice() {
         <div className="fixed inset-0 bg-black/30 z-[100] flex items-center justify-center">
           <div className="bg-white rounded-[4px] shadow-lg w-[450px] overflow-hidden flex flex-col">
             <div className="bg-[#007bff] px-3 py-2 flex items-center justify-between">
-              <h3 className="text-white font-bold text-[15px]">Enter Batch Details</h3>
+              <div className="flex items-center gap-2">
+                <h3 className="text-white font-bold text-[15px]">Enter Batch Details</h3>
+                <button onClick={() => setIsBatchSettingsOpen(true)} className="text-white/80 hover:text-white transition-colors" title="Settings">
+                  <Settings className="w-4 h-4" />
+                </button>
+              </div>
               <button onClick={() => setIsBatchModalOpen(false)} className="text-[#dc3545] hover:text-red-600">
                 <X className="w-6 h-6" strokeWidth={3} />
               </button>
             </div>
-            <div className="p-4 grid grid-cols-2 gap-4">
-              <div className="flex flex-col gap-1">
-                <label className="text-[13px] font-bold text-gray-800">Batch No :</label>
-                <input 
-                  type="text" 
-                  value={tempBatchData.batchNo} 
-                  onChange={(e) => setTempBatchData({ ...tempBatchData, batchNo: e.target.value })}
-                  className="w-full border border-[#90c5da] bg-[#b8e2f2] rounded-[3px] px-2 py-1.5 text-[13px] outline-none text-gray-800 font-bold"
-                  autoFocus
-                />
+            
+            {isBatchSettingsOpen ? (
+              <div className="p-4 flex flex-col gap-4">
+                <h4 className="font-bold text-[14px] text-gray-800 border-b pb-1">Batch Settings</h4>
+                
+                <div className="flex items-center justify-between">
+                  <label className="text-[13px] font-medium text-gray-700">Date Format</label>
+                  <select 
+                    value={batchSettings.dateFormat}
+                    onChange={(e) => setBatchSettings({...batchSettings, dateFormat: e.target.value})}
+                    className="border border-gray-300 rounded-[3px] px-2 py-1 text-[13px] outline-none"
+                  >
+                    <option value="DD/MM/YYYY">Full Date (DD/MM/YYYY)</option>
+                    <option value="MM/YYYY">Month & Year (MM/YYYY)</option>
+                  </select>
+                </div>
+                
+                <div className="flex items-center justify-between">
+                  <label className="text-[13px] font-medium text-gray-700">Expiry Tracking</label>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" className="sr-only peer" checked={batchSettings.showExpiry} onChange={(e) => setBatchSettings({...batchSettings, showExpiry: e.target.checked})} />
+                    <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#28a745]"></div>
+                  </label>
+                </div>
+                
+                <div className="flex items-center justify-between">
+                  <label className="text-[13px] font-medium text-gray-700">Manufacturing Tracking</label>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" className="sr-only peer" checked={batchSettings.showMfg} onChange={(e) => setBatchSettings({...batchSettings, showMfg: e.target.checked})} />
+                    <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#28a745]"></div>
+                  </label>
+                </div>
+
+                <div className="flex justify-end mt-2">
+                  <button 
+                    onClick={() => setIsBatchSettingsOpen(false)}
+                    className="bg-[#4F46E5] hover:bg-[#4338ca] text-white px-4 py-1.5 rounded-[3px] text-[13px] font-medium transition-colors"
+                  >
+                    Done
+                  </button>
+                </div>
               </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-[13px] font-bold text-gray-800">Expiry Date:</label>
-                <input 
-                  type="date" 
-                  value={tempBatchData.expDate} 
-                  onChange={(e) => setTempBatchData({ ...tempBatchData, expDate: e.target.value })}
-                  className="w-full border border-gray-300 rounded-[3px] px-2 py-1.5 text-[13px] outline-none text-gray-800"
-                />
-              </div>
-            </div>
-            <div className="px-4 py-3 border-t border-gray-200 flex justify-end">
-              <button 
-                onClick={() => {
-                  if (activeBatchRow !== null) {
-                    const newRows = [...rows];
-                    newRows[activeBatchRow].batchNo = tempBatchData.batchNo;
-                    newRows[activeBatchRow].expDate = tempBatchData.expDate;
-                    setRows(newRows);
-                  }
-                  setIsBatchModalOpen(false);
-                }}
-                className="border border-gray-800 text-gray-800 hover:bg-gray-100 px-4 py-1.5 rounded-[3px] text-[13px] font-medium transition-colors"
-              >
-                Okay
-              </button>
-            </div>
+            ) : (
+              <>
+                <div className="p-4 grid grid-cols-2 gap-4">
+                  <div className="flex flex-col gap-1 col-span-2 sm:col-span-1">
+                    <label className="text-[13px] font-bold text-gray-800">Batch No :</label>
+                    <input 
+                      type="text" 
+                      value={tempBatchData.batchNo} 
+                      onChange={(e) => setTempBatchData({ ...tempBatchData, batchNo: e.target.value })}
+                      className="w-full border border-[#90c5da] bg-[#b8e2f2] rounded-[3px] px-2 py-1.5 text-[13px] outline-none text-gray-800 font-bold"
+                      autoFocus
+                    />
+                  </div>
+                  
+                  {batchSettings.showMfg && (
+                    <div className="flex flex-col gap-1 col-span-2 sm:col-span-1">
+                      <label className="text-[13px] font-bold text-gray-800">MFG Date:</label>
+                      <input 
+                        type={batchSettings.dateFormat === 'MM/YYYY' ? 'month' : 'date'} 
+                        value={tempBatchData.mfgDate} 
+                        onChange={(e) => setTempBatchData({ ...tempBatchData, mfgDate: e.target.value })}
+                        className="w-full border border-gray-300 rounded-[3px] px-2 py-1.5 text-[13px] outline-none text-gray-800"
+                      />
+                    </div>
+                  )}
+
+                  {batchSettings.showExpiry && (
+                    <div className="flex flex-col gap-1 col-span-2 sm:col-span-1">
+                      <label className="text-[13px] font-bold text-gray-800">Expiry Date:</label>
+                      <input 
+                        type={batchSettings.dateFormat === 'MM/YYYY' ? 'month' : 'date'} 
+                        value={tempBatchData.expDate} 
+                        onChange={(e) => setTempBatchData({ ...tempBatchData, expDate: e.target.value })}
+                        className="w-full border border-gray-300 rounded-[3px] px-2 py-1.5 text-[13px] outline-none text-gray-800"
+                      />
+                    </div>
+                  )}
+                </div>
+                <div className="px-4 py-3 border-t border-gray-200 flex justify-end">
+                  <button 
+                    onClick={() => {
+                      if (!tempBatchData.batchNo.trim()) {
+                        alert("Batch Number is mandatory.");
+                        return;
+                      }
+                      if (batchSettings.showMfg && !tempBatchData.mfgDate) {
+                        alert("MFG Date is mandatory when tracking is enabled.");
+                        return;
+                      }
+                      if (batchSettings.showExpiry && !tempBatchData.expDate) {
+                        alert("Expiry Date is mandatory when tracking is enabled.");
+                        return;
+                      }
+                      
+                      if (activeBatchRow !== null) {
+                        const newRows = [...rows];
+                        newRows[activeBatchRow].batchNo = tempBatchData.batchNo;
+                        newRows[activeBatchRow].mfgDate = tempBatchData.mfgDate;
+                        newRows[activeBatchRow].expDate = tempBatchData.expDate;
+                        setRows(newRows);
+                      }
+                      setIsBatchModalOpen(false);
+                    }}
+                    className="border border-gray-800 text-gray-800 hover:bg-gray-100 px-4 py-1.5 rounded-[3px] text-[13px] font-medium transition-colors"
+                  >
+                    Okay
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -1213,9 +1339,16 @@ export function PurchaseInvoice() {
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
         onImport={(data) => {
-          // Future AI import logic
           setIsImportModalOpen(false);
         }}
+      />
+
+      <PartyMasterModal 
+        isOpen={isSupplierModalOpen}
+        onClose={() => { setIsSupplierModalOpen(false); setEditingSupplier(null); }}
+        editData={editingSupplier}
+        onSave={handleSaveSupplier}
+        defaultType="COMPANY"
       />
     </div>
   );

@@ -43,6 +43,7 @@ export function StockDetails() {
   const [mergeCorrectId, setMergeCorrectId] = useState('');
 
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [editData, setEditData] = useState(null);
   const [showConfirm, setShowConfirm] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null);
   const [showBulkEdit, setShowBulkEdit] = useState(false);
@@ -54,7 +55,31 @@ export function StockDetails() {
 
   const handleDeleteItem = (id) => {
     if (window.confirm("Are you sure you want to delete this item?")) {
-      setRows(prev => prev.filter(r => r.id !== id));
+      apiClient.delete(`/products/${id}`).then(() => {
+        setRows(prev => prev.filter(r => r.id !== id));
+      }).catch(err => console.error("Failed to delete", err));
+    }
+  };
+
+  const handleSaveItem = async (newItem) => {
+    try {
+      const payload = {
+        ...newItem,
+        sku: newItem.sku || `SKU${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`,
+        price: parseFloat(newItem.price) || 0,
+        mrp: parseFloat(newItem.mrp) || 0,
+        stock: parseInt(newItem.qty) || 0,
+      };
+      
+      if (editData) {
+        await apiClient.put(`/products/${editData.id}`, payload);
+      } else {
+        await apiClient.post('/products', payload);
+      }
+      fetchProducts();
+    } catch (error) {
+      console.error('Failed to save product:', error);
+      alert(error.response?.data?.message || 'Failed to save product');
     }
   };
 
@@ -371,7 +396,7 @@ export function StockDetails() {
               <button onClick={() => setShowBulkEdit(true)} className="flex items-center gap-1.5 bg-[#ffc107] text-gray-900 px-3 py-1.5 rounded-[3px] text-[13px] font-bold transition-colors shadow-sm">
                 <Edit2 className="w-4 h-4" /> Bulk Update
               </button>
-              <button onClick={() => setAddModalOpen(true)} className="flex items-center gap-1 bg-[#28a745] text-white px-3 py-1.5 rounded-[3px] text-[13px] font-bold transition-colors shadow-sm">
+              <button onClick={() => { setEditData(null); setAddModalOpen(true); }} className="flex items-center gap-1 bg-[#28a745] text-white px-3 py-1.5 rounded-[3px] text-[13px] font-bold transition-colors shadow-sm">
                 <Plus className="w-4 h-4" strokeWidth={3} /> Add
               </button>
               <button onClick={handleExportCSV} className="flex items-center gap-1.5 bg-[#ffc107] text-gray-900 px-3 py-1.5 rounded-[3px] text-[13px] font-bold transition-colors shadow-sm">
@@ -450,7 +475,15 @@ export function StockDetails() {
                     
                     <div className="text-right">
                       <div className="text-[13px] text-gray-600">Qty : <span className="font-bold text-gray-800">{item.stock} {item.baseUnit?.toLowerCase()}</span> <span className="text-gray-300 mx-1">|</span> value : <span className="font-bold text-gray-800">{formatAmount(item.stock * item.price).replace('₹', '')}</span></div>
-                      <div className="text-[11px] text-gray-500 mt-[26px]">
+                      <div className="text-[12px] text-gray-500 mt-1 flex justify-end gap-3">
+                        {(item.qty != null || item.stock != null) && (
+                          <span>P.QTY : <span className="font-bold text-gray-700">{item.stock ?? item.qty} {item.purchaseUnit || item.baseUnit}</span></span>
+                        )}
+                        {item.secOpeningQty != null && (
+                          <span>S.QTY : <span className="font-bold text-gray-700">{item.secOpeningQty} {item.salesUnit}</span></span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-gray-500 mt-2">
                         HSN : <span className="text-blue-500">{item.hsnCode || '+Add'}</span> <span className="text-gray-300 mx-1">|</span> GST : {parseInt(item.tax) || 0} <span className="text-gray-300 mx-1">|</span> TAXABLE : {formatAmount((item.stock * item.price || 0) * (1 - ((parseInt(item.tax) || 0)/100))).replace('₹', '')}
                       </div>
                     </div>
@@ -463,7 +496,7 @@ export function StockDetails() {
                     <button onClick={() => navigate('/admin/items_quantity_report/' + item.id)} className="flex items-center gap-1.5 text-[#007bff] border border-[#007bff] hover:bg-blue-50 px-4 py-1.5 rounded text-[13px] font-bold transition-colors">
                       <RefreshCw className="w-4 h-4" /> History
                     </button>
-                    <button onClick={() => setAddModalOpen(true)} className="flex items-center gap-1.5 text-[#28a745] border border-[#28a745] hover:bg-green-50 px-4 py-1.5 rounded text-[13px] font-bold transition-colors">
+                    <button onClick={() => { setEditData(item); setAddModalOpen(true); }} className="flex items-center gap-1.5 text-[#28a745] border border-[#28a745] hover:bg-green-50 px-4 py-1.5 rounded text-[13px] font-bold transition-colors">
                       <Edit2 className="w-4 h-4" /> Edit
                     </button>
                     <button onClick={() => handleDeleteItem(item.id)} className="flex items-center gap-1.5 text-[#dc3545] border border-[#dc3545] hover:bg-red-50 px-4 py-1.5 rounded text-[13px] font-bold transition-colors">
@@ -714,7 +747,13 @@ export function StockDetails() {
         </div>
       )}
 
-      <ItemMasterModal isOpen={addModalOpen} onClose={() => setAddModalOpen(false)} />
+      <ItemMasterModal 
+        isOpen={addModalOpen} 
+        onClose={() => { setAddModalOpen(false); setEditData(null); }} 
+        editData={editData}
+        onSave={handleSaveItem}
+        products={rows}
+      />
     </>
   );
 }

@@ -14,9 +14,15 @@ exports.getGstr1Summary = async (req, res) => {
     };
 
     if (startDate && endDate) {
+      const start = new Date(startDate);
+      start.setHours(0, 0, 0, 0);
+      
+      const end = new Date(endDate);
+      end.setHours(23, 59, 59, 999);
+
       whereClause.date = {
-        gte: new Date(startDate),
-        lte: new Date(endDate)
+        gte: start,
+        lte: end
       };
     }
 
@@ -123,9 +129,15 @@ exports.getGstr2Summary = async (req, res) => {
     };
 
     if (startDate && endDate) {
+      const start = new Date(startDate);
+      start.setHours(0, 0, 0, 0);
+      
+      const end = new Date(endDate);
+      end.setHours(23, 59, 59, 999);
+
       whereClause.date = {
-        gte: new Date(startDate),
-        lte: new Date(endDate)
+        gte: start,
+        lte: end
       };
     }
 
@@ -222,10 +234,19 @@ exports.getGstr3bSummary = async (req, res) => {
   const { startDate, endDate } = req.query;
 
   try {
-    const dateFilter = startDate && endDate ? {
-      gte: new Date(startDate),
-      lte: new Date(endDate)
-    } : undefined;
+    let dateFilter;
+    if (startDate && endDate) {
+      const start = new Date(startDate);
+      start.setHours(0, 0, 0, 0);
+      
+      const end = new Date(endDate);
+      end.setHours(23, 59, 59, 999);
+      
+      dateFilter = {
+        gte: start,
+        lte: end
+      };
+    }
 
     // Fetch SALES and SALES_RETURN invoices (Outward supplies)
     const salesInvoices = await prisma.invoice.findMany({
@@ -385,9 +406,15 @@ exports.getSaleSummaryReport = async (req, res) => {
     };
 
     if (startDate && endDate) {
+      const start = new Date(startDate);
+      start.setHours(0, 0, 0, 0);
+      
+      const end = new Date(endDate);
+      end.setHours(23, 59, 59, 999);
+
       whereClause.date = {
-        gte: new Date(startDate),
-        lte: new Date(endDate)
+        gte: start,
+        lte: end
       };
     }
 

@@ -93,7 +93,7 @@ export function PosBilling() {
   useEffect(() => {
     const fetchAllCustomers = async () => {
       try {
-        const res = await apiClient.get('/customers');
+        const res = await apiClient.get('/customers?type=CUSTOMER');
         if (res.data.success) {
           setAllCustomers(res.data.data || []);
         }
@@ -112,7 +112,7 @@ export function PosBilling() {
 
     // Filter from allCustomers locally
     if (text.trim() === '') {
-      setCustomerSuggestions(allCustomers.slice(0, 10));
+      setCustomerSuggestions(allCustomers);
       setCustomerPoints(0);
       setRedeemedPoints(0);
     } else {
@@ -120,7 +120,7 @@ export function PosBilling() {
         c.name?.toLowerCase().includes(text.toLowerCase()) ||
         c.mobile?.includes(text) ||
         c.phone?.includes(text)
-      ).slice(0, 10);
+      );
       setCustomerSuggestions(filtered);
     }
   };
@@ -129,7 +129,7 @@ export function PosBilling() {
   const handleCustomerFocus = () => {
     setShowSuggestions(true);
     if (customerName.trim() === '') {
-      setCustomerSuggestions(allCustomers.slice(0, 10));
+      setCustomerSuggestions(allCustomers);
     }
   };
 
@@ -481,7 +481,10 @@ export function PosBilling() {
                   <Search className="w-5 h-5" />
                 </button>
                 {showProductSuggestions && productSuggestions.length > 0 && (
-                  <div className="absolute top-full left-0 w-full bg-white border-2 border-indigo-500 shadow-xl z-50 rounded-b-[6px] max-h-[160px] overflow-y-scroll pos-product-scroll">
+                  <div 
+                    className="absolute top-full left-0 w-full bg-white border-2 border-indigo-500 shadow-xl z-50 rounded-b-[6px] max-h-[160px] overflow-y-scroll pos-product-scroll"
+                    onMouseDown={(e) => e.preventDefault()}
+                  >
                     {productSuggestions.map(p => (
                       <div
                         key={p.id}
@@ -530,7 +533,10 @@ export function PosBilling() {
                 <span className="absolute right-2 top-1/2 -translate-y-1/2 text-green-500 text-[10px] font-bold">✓ Selected</span>
               )}
               {showSuggestions && customerSuggestions.length > 0 && (
-                <div className="absolute top-full left-0 w-full bg-white border border-gray-300 shadow-lg z-50 rounded-b-[4px] max-h-[200px] overflow-y-auto custom-scrollbar">
+                <div 
+                  className="absolute top-full left-0 w-full bg-white border border-gray-300 shadow-lg z-50 rounded-b-[4px] max-h-[200px] overflow-y-scroll pos-product-scroll"
+                  onMouseDown={(e) => e.preventDefault()}
+                >
                   {customerSuggestions.map(c => (
                     <div
                       key={c.id}

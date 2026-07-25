@@ -8,7 +8,9 @@ import { cn } from '../utils';
 import { useAuditLog } from '../context/AuditLogContext';
 import { ImportInvoiceAIModal } from '../components/ImportInvoiceAIModal';
 import { ItemMasterModal } from '../components/ItemMasterModal';
+import { PartyMasterModal } from '../components/PartyMasterModal';
 import { ProductSelectDropdown } from '../components/ProductSelectDropdown';
+import { CustomerSelectDropdown } from '../components/CustomerSelectDropdown';
 import { useSettings } from '../context/SettingsContext';
 import apiClient from '../api/apiClient';
 import { createTransaction } from '../api/inventory';
@@ -51,6 +53,8 @@ export function SalesInvoice() {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
+  const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState(null);
   const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
   const [activeBatchRow, setActiveBatchRow] = useState(null);
   const [activeBatchDropdownRow, setActiveBatchDropdownRow] = useState(null);
@@ -141,7 +145,7 @@ export function SalesInvoice() {
   const fetchData = async () => {
     try {
       const [custRes, prodRes, unitRes] = await Promise.all([
-        apiClient.get('/customers'),
+        apiClient.get('/customers?type=CUSTOMER'),
         apiClient.get('/products'),
         apiClient.get('/units')
       ]);
@@ -160,6 +164,26 @@ export function SalesInvoice() {
       fetchData();
     } catch (error) {
       alert(error.response?.data?.message || "Failed to delete product.");
+    }
+  };
+
+  const handleSaveCustomer = async (newCustomer) => {
+    try {
+      if (newCustomer.id) {
+        await apiClient.put(`/customers/${newCustomer.id}`, newCustomer);
+      } else {
+        const res = await apiClient.post('/customers', newCustomer);
+        if (res.data?.data?.id) {
+          setSelectedCustomerId(res.data.data.id);
+          setCustomerInput(res.data.data.name);
+        }
+      }
+      setIsCustomerModalOpen(false);
+      setEditingCustomer(null);
+      fetchData();
+    } catch (error) {
+      console.error(error);
+      alert(error.response?.data?.message || 'Failed to save customer');
     }
   };
 
@@ -265,9 +289,9 @@ export function SalesInvoice() {
         taxRate: product.tax || 0,
         hsn: product.hsnCode || '',
         unit: product.salesUnit || product.baseUnit || '',
-        primaryOpeningQty: product.stock || 0,
+        primaryOpeningQty: 1,
         pUnit: product.baseUnit || product.purchaseUnit || '',
-        secOpeningQty: product.secOpeningQty || 0,
+        secOpeningQty: 1,
         sUnit: product.salesUnit || '',
         brandName: ""
       };
@@ -698,80 +722,33 @@ export function SalesInvoice() {
               <span className="text-[13px] font-bold text-[#dc3545] invisible md:visible absolute md:static left-1/2 -translate-x-1/2 top-4">Due Amount : {customerStats ? formatAmount(customerStats.dueAmount) : formatAmount(0)}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex-1 flex items-center relative" ref={customerDropdownRef}>
-                <input 
-                  value={customerInput}
-                  onFocus={() => setIsCustomerDropdownOpen(true)}
-                  onChange={(e) => {
-                    setCustomerInput(e.target.value);
-                    setIsCustomerDropdownOpen(true);
-                    if (e.target.value === '') setSelectedCustomerId('');
+              <div className="flex-1 flex items-center h-[32px]">
+                <CustomerSelectDropdown
+                  customers={customers}
+                  value={selectedCustomerId}
+                  customValue={customerInput}
+                  onChange={(val) => {
+                    setSelectedCustomerId(val);
+                    if (val) {
+                      const c = customers.find(x => x.id === parseInt(val));
+                      if (c) setCustomerInput(c.name);
+                    } else {
+                      setCustomerInput('');
+                    }
                   }}
-                  placeholder="Select Customer..."
-                  className="w-full min-w-0 border border-gray-300 border-r-0 rounded-l-[3px] px-3 py-1.5 text-[14px] focus:outline-none focus:border-[#4F46E5] bg-[#e3f2fd] text-gray-800 placeholder-gray-500"
+                  onCustomChange={(val) => {
+                    setCustomerInput(val);
+                    setSelectedCustomerId('');
+                  }}
+                  onEdit={(c) => {
+                    setEditingCustomer(c);
+                    setIsCustomerModalOpen(true);
+                  }}
+                  onDelete={(id) => {
+                    const c = customers.find(x => x.id === id);
+                    if (c) handleDeleteCustomer(id, c.name);
+                  }}
                 />
-                <div className="absolute right-[45px] flex items-center gap-1 pr-1">
-                  {customerInput && (
-                    <button 
-                      onClick={() => {
-                        setCustomerInput('');
-                        setSelectedCustomerId('');
-                        setIsCustomerDropdownOpen(true);
-                      }}
-                      className="text-gray-400 hover:text-gray-600"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                  <button
-                    onClick={() => setIsCustomerDropdownOpen(!isCustomerDropdownOpen)}
-                    className="text-gray-400 hover:text-gray-600"
-                  >
-                    <ChevronDown className="w-4 h-4" />
-                  </button>
-                </div>
-                {isCustomerDropdownOpen && (
-                  <div className="absolute top-full left-0 right-0 mt-1 border border-gray-200 shadow-lg z-50 max-h-60 overflow-y-auto">
-                    {customers
-                      .filter(c => c.name.toLowerCase().includes(customerInput.toLowerCase()) || (c.phone && c.phone.includes(customerInput)))
-                      .map(c => (
-                        <div 
-                          key={c.id}
-                          className="px-3 py-2 cursor-pointer hover:opacity-90 border-b border-gray-300 bg-[#e3f2fd]"
-                          onClick={() => {
-                            setCustomerInput(c.name);
-                            setSelectedCustomerId(c.id);
-                            setIsCustomerDropdownOpen(false);
-                          }}
-                        >
-                          <div className="flex justify-between items-center mb-1">
-                            <span className="font-bold text-[14px] text-gray-800">{c.name}</span>
-                            <span className="text-[14px] text-gray-800">{c.balance || 0}</span>
-                          </div>
-                          <div className="flex justify-between items-center text-[12px] text-gray-700">
-                            <div>
-                              <span className="font-bold">City :</span>{c.city || ''} <span className="font-bold ml-1">Mobile No :</span>{c.phone || c.mobile || ''} <span className="font-bold ml-1">drug liecence:</span>{c.drugLicense || ''}
-                            </div>
-                            <div className="flex gap-2">
-                              <Edit className="w-4 h-4 text-[#17a2b8] cursor-pointer hover:text-[#138496]" onClick={(e) => { e.stopPropagation(); navigate(`/admin/customer_master?edit=${c.id}`); }} />
-                              <Trash2 className="w-4 h-4 text-red-500 cursor-pointer hover:text-red-700" onClick={(e) => { e.stopPropagation(); handleDeleteCustomer(c.id, c.name); }} />
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    {customers.filter(c => c.name.toLowerCase().includes(customerInput.toLowerCase()) || (c.phone && c.phone.includes(customerInput))).length === 0 && (
-                      <div className="px-3 py-2 text-[13px] text-gray-500 text-center bg-[#e3f2fd]">
-                        No customers found
-                      </div>
-                    )}
-                  </div>
-                )}
-                <button 
-                  onClick={() => setIsCustomerDropdownOpen(true)}
-                  className="bg-[#17a2b8] hover:bg-[#138496] text-white px-3 py-1.5 border border-[#17a2b8] rounded-r-[3px] transition-colors"
-                >
-                  <Search className="w-4 h-4" />
-                </button>
               </div>
               <button 
                 onClick={() => handleHoldInvoice()}
@@ -994,6 +971,7 @@ export function SalesInvoice() {
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
+                            setActiveBatchDropdownRow(null);
                             setTempBatchData({ batchNo: row.batchNo || '', expDate: row.expDate || '', mfgDate: row.mfgDate || '' });
                             setActiveBatchRow(idx);
                             setIsBatchModalOpen(true);
@@ -1014,7 +992,7 @@ export function SalesInvoice() {
                             e.stopPropagation();
                             setActiveBatchDropdownRow(null);
                             setActiveBatchRow(idx);
-                            setTempBatchData({ batchNo: row.batchNo || '', expDate: row.expDate || '' });
+                            setTempBatchData({ batchNo: row.batchNo || '', expDate: row.expDate || '', mfgDate: row.mfgDate || '' });
                             setIsBatchModalOpen(true);
                           }}
                         >
@@ -1389,6 +1367,13 @@ export function SalesInvoice() {
       </datalist>
 
       {/* Modals */}
+      <PartyMasterModal
+        isOpen={isCustomerModalOpen}
+        onClose={() => { setIsCustomerModalOpen(false); setEditingCustomer(null); }}
+        editData={editingCustomer}
+        onSave={handleSaveCustomer}
+        defaultType="CUSTOMER"
+      />
       <ImportInvoiceAIModal 
         isOpen={isImportModalOpen} 
         onClose={() => setIsImportModalOpen(false)} 

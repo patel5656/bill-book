@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Download, ExternalLink, Share2, MessageCircle, Loader } from 'lucide-react';
+import { Download, ExternalLink, Share2, MessageCircle, Loader, X } from 'lucide-react';
 import apiClient from '../api/apiClient';
 import { exportToExcel } from '../utils/excelExport';
 
@@ -10,8 +10,11 @@ export function Gstr1Summary() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [dateRangeStr, setDateRangeStr] = useState('');
+  const [isCustomRangeModalOpen, setIsCustomRangeModalOpen] = useState(false);
+  const [customStartDate, setCustomStartDate] = useState('');
+  const [customEndDate, setCustomEndDate] = useState('');
 
-  const fetchSummary = async (selectedPeriod) => {
+  const fetchSummary = async (selectedPeriod, customStart, customEnd) => {
     setLoading(true);
     try {
       const now = new Date();
@@ -29,6 +32,9 @@ export function Gstr1Summary() {
         const quarterMonth = Math.floor(now.getMonth() / 3) * 3 - 3;
         startDate = new Date(now.getFullYear(), quarterMonth, 1);
         endDate = new Date(now.getFullYear(), quarterMonth + 3, 0);
+      } else if (selectedPeriod === 'Custom Range' && customStart && customEnd) {
+        startDate = new Date(customStart);
+        endDate = new Date(customEnd);
       }
 
       const startStr = startDate.toISOString().split('T')[0];
@@ -194,7 +200,12 @@ export function Gstr1Summary() {
         <label className="text-[13px] font-bold text-gray-800">Select Period</label>
         <select 
           value={period}
-          onChange={(e) => setPeriod(e.target.value)}
+          onChange={(e) => {
+            setPeriod(e.target.value);
+            if (e.target.value === 'Custom Range') {
+              setIsCustomRangeModalOpen(true);
+            }
+          }}
           className="h-[32px] border border-gray-300 rounded-[3px] px-2 text-[13px] outline-none text-gray-700 bg-white"
         >
           <option value="">Select</option>
@@ -262,6 +273,65 @@ export function Gstr1Summary() {
           </div>
         </div>
       </div>
+
+      {/* Custom Range Modal */}
+      {isCustomRangeModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40">
+          <div className="bg-white rounded-sm shadow-xl w-full max-w-[450px] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
+            {/* Header */}
+            <div className="bg-[#17a2b8] flex items-center justify-between pl-4 pr-1 py-1.5">
+              <h2 className="text-[15px] text-white font-medium">Select Date Range</h2>
+              <button 
+                onClick={() => setIsCustomRangeModalOpen(false)}
+                className="text-[#dc3545] hover:text-[#c82333] transition-colors p-1"
+              >
+                <X className="w-6 h-6 stroke-[3px]" />
+              </button>
+            </div>
+            
+            {/* Body */}
+            <div className="p-6">
+              <div className="flex flex-col sm:flex-row gap-4">
+                <div className="flex-1 flex flex-col gap-1">
+                  <label className="text-[14px] font-bold text-gray-800">From Date</label>
+                  <input 
+                    type="date"
+                    value={customStartDate}
+                    onChange={(e) => setCustomStartDate(e.target.value)}
+                    className="w-full border border-gray-300 rounded-[3px] px-3 py-1.5 text-[14px] outline-none focus:border-blue-500 bg-[#a6cdec]"
+                  />
+                </div>
+                <div className="flex-1 flex flex-col gap-1">
+                  <label className="text-[14px] font-bold text-gray-800">To Date</label>
+                  <input 
+                    type="date"
+                    value={customEndDate}
+                    onChange={(e) => setCustomEndDate(e.target.value)}
+                    className="w-full border border-gray-300 rounded-[3px] px-3 py-1.5 text-[14px] outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="bg-white px-5 py-3 flex justify-end gap-2 border-t border-gray-100">
+              <button 
+                onClick={() => {
+                  if (customStartDate && customEndDate) {
+                    setIsCustomRangeModalOpen(false);
+                    fetchSummary('Custom Range', customStartDate, customEndDate);
+                  } else {
+                    alert("Please select both dates");
+                  }
+                }}
+                className="bg-[#28a745] hover:bg-[#218838] text-white px-4 py-[7px] rounded-[3px] text-[14px] font-medium transition-colors"
+              >
+                Search
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Footer Buttons */}
       <div className="fixed bottom-0 left-0 md:left-[220px] right-0 bg-white/90 backdrop-blur-sm border-t border-gray-200 p-2 sm:p-3 footer-btns z-40 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)]">

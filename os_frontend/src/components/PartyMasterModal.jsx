@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Settings, Image as ImageIcon } from 'lucide-react';
 import apiClient from '../api/apiClient';
 
-export function PartyMasterModal({ isOpen, onClose, defaultType = 'COMPANY' }) {
+export function PartyMasterModal({ isOpen, onClose, defaultType = 'COMPANY', editData, onSave }) {
   const [isActive, setIsActive] = useState(true);
   const [partyName, setPartyName] = useState('');
   const [dueDays, setDueDays] = useState('7');
@@ -60,6 +60,48 @@ export function PartyMasterModal({ isOpen, onClose, defaultType = 'COMPANY' }) {
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (isOpen && editData) {
+      setPartyName(editData.name || '');
+      setMobileNumber(editData.mobile || editData.phone || '');
+      setCity(editData.city || '');
+      setPartyTags(editData.partyTags || '');
+      setDrugLicense(editData.drugLicense || '');
+      setAddress(editData.address || '');
+      setPinCode(editData.pinCode || '');
+      setGstin(editData.gstin || '');
+      setGstApplicable(editData.gstApplicable || 'GST');
+      setStateName(editData.state || 'Karnataka');
+      setEmailAddress(editData.emailAddress || '');
+      setPartyType(editData.partyType || 'company');
+      setOtherMobileNo(editData.otherMobileNo || '');
+      setPartyLimit(editData.partyLimit || '0');
+      setInterestRate(editData.interestRate || '0');
+      setLoyaltyPoints(editData.loyaltyPoints || '0');
+      if (editData.joiningDate) setJoiningDate(editData.joiningDate);
+      if (editData.dueDays) setDueDays(editData.dueDays);
+    } else if (isOpen && !editData) {
+      setPartyName('');
+      setMobileNumber('');
+      setCity('');
+      setPartyTags('');
+      setDrugLicense('');
+      setAddress('');
+      setPinCode('');
+      setGstin('');
+      setGstApplicable('GST');
+      setStateName('Karnataka');
+      setEmailAddress('');
+      setPartyType('company');
+      setOtherMobileNo('');
+      setPartyLimit('0');
+      setInterestRate('0');
+      setLoyaltyPoints('0');
+      setJoiningDate('2026-06-04');
+      setDueDays('7');
+    }
+  }, [isOpen, editData]);
+
   const handleAddExtraColumn = () => {
     if (newExtraColumn.name.trim() === '') return;
     setExtraColumns(prev => [...prev, { name: newExtraColumn.name.trim(), defaultValue: newExtraColumn.defaultValue.trim() }]);
@@ -94,34 +136,43 @@ export function PartyMasterModal({ isOpen, onClose, defaultType = 'COMPANY' }) {
   };
 
   const handleSubmit = () => {
-    if (partyName.trim() !== '') {
-      window.dispatchEvent(new CustomEvent('partyAdded', { 
-        detail: { 
-          id: Date.now(), 
-          name: partyName, 
-          mobile: mobileNumber, 
-          city: city,
-          partyTags: partyTags,
-          type: defaultType, 
-          balance: 0,
-          address,
-          pinCode,
-          gstin,
-          gstApplicable,
-          state: stateName,
-          emailAddress,
-          partyType,
-          otherMobileNo,
-          partyLimit,
-          interestRate,
-          loyaltyPoints,
-          joiningDate,
-          dueDays,
-          drugLicense,
+    const dataObj = { 
+      name: partyName, 
+      phone: mobileNumber,
+      mobile: mobileNumber, 
+      city: city,
+      partyTags: partyTags,
+      type: defaultType, 
+      balance: editData?.balance || 0,
+      address,
+      pinCode,
+      gstin,
+      gstApplicable,
+      state: stateName,
+      emailAddress,
+      partyType,
+      otherMobileNo,
+      partyLimit,
+      interestRate,
+      loyaltyPoints,
+      joiningDate,
+      dueDays,
+      drugLicense,
+    };
 
-        } 
-      }));
+    if (editData?.id) {
+      dataObj.id = editData.id;
     }
+
+    if (onSave) {
+      if (partyName.trim() !== '') {
+        onSave(dataObj);
+      }
+    } else if (partyName.trim() !== '') {
+      dataObj.id = dataObj.id || Date.now();
+      window.dispatchEvent(new CustomEvent('partyAdded', { detail: dataObj }));
+    }
+
     setPartyName('');
     setDueDays('7');
     setMobileNumber('');

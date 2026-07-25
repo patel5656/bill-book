@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { AddNewUnitModal } from './AddNewUnitModal';
 import apiClient from '../api/apiClient';
 
-export function SelectUnitsModal({ isOpen, onClose, units, onSave, initialPrimary, initialSecondary }) {
+export function SelectUnitsModal({ isOpen, onClose, units, onSave, initialPrimary, initialSecondary, initialConversionRate }) {
   const [primaryUnit, setPrimaryUnit] = useState('');
   const [secondaryUnit, setSecondaryUnit] = useState('');
   const [conversionRate, setConversionRate] = useState('');
@@ -20,8 +20,9 @@ export function SelectUnitsModal({ isOpen, onClose, units, onSave, initialPrimar
     if (isOpen) {
       setPrimaryUnit(initialPrimary || '');
       setSecondaryUnit(initialSecondary || '');
+      setConversionRate(initialConversionRate || '');
     }
-  }, [isOpen, initialPrimary, initialSecondary]);
+  }, [isOpen, initialPrimary, initialSecondary, initialConversionRate]);
 
   if (!isOpen) return null;
 
