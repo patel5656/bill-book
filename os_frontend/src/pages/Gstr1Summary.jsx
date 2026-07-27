@@ -10,9 +10,11 @@ export function Gstr1Summary() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [dateRangeStr, setDateRangeStr] = useState('');
+  const [companyDetails, setCompanyDetails] = useState(null);
   const [isCustomRangeModalOpen, setIsCustomRangeModalOpen] = useState(false);
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
+  const [isJsonModalOpen, setIsJsonModalOpen] = useState(false);
 
   const fetchSummary = async (selectedPeriod, customStart, customEnd) => {
     setLoading(true);
@@ -46,6 +48,9 @@ export function Gstr1Summary() {
       const res = await apiClient.get(`/gstr/gstr-1?startDate=${startStr}&endDate=${endStr}`);
       if (res.data.success) {
         setData(res.data.data);
+        if (res.data.company) {
+          setCompanyDetails(res.data.company);
+        }
       }
     } catch (err) {
       console.error('Error fetching GSTR-1 summary:', err);
@@ -135,6 +140,31 @@ export function Gstr1Summary() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleDownloadJson = () => {
+    const exportData = {
+      gstin: companyDetails?.gstin || "",
+      fp: "072026",
+      version: "GST3.2.4",
+      hash: "hash",
+      b2b: data?.b2b ? [data.b2b] : [],
+      b2cl: data?.b2cLarge ? [data.b2cLarge] : [],
+      b2cs: data?.b2cSmall ? [data.b2cSmall] : [],
+      exp: data?.exports ? [data.exports] : [],
+      cdnr: data?.cdnr ? [data.cdnr] : [],
+      cdnur: data?.cdnur ? [data.cdnur] : [],
+      nil: data?.nilRated ? { inv: [data.nilRated] } : { inv: [] },
+      hsn: data?.hsnB2b ? { data: [data.hsnB2b] } : { data: [] }
+    };
+    const jsonString = JSON.stringify(exportData, null, 2);
+    const blob = new Blob([jsonString], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `returns_072026_R1_${companyDetails?.gstin || 'offline'}.json`;
+    link.click();
+    setIsJsonModalOpen(false);
   };
 
   const handleExportCSV = () => {
@@ -333,7 +363,93 @@ export function Gstr1Summary() {
         </div>
       )}
 
-      {/* Footer Buttons */}
+      {/* JSON Export Modal */}
+      {isJsonModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40">
+          <div className="bg-white rounded-sm shadow-xl w-full max-w-[900px] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
+            {/* Header */}
+            <div className="bg-[#ffc107] flex items-center justify-between pl-4 pr-1 py-1.5">
+              <h2 className="text-[15px] text-gray-900 font-bold">Confirm GSTR-1 JSON Export</h2>
+              <button 
+                onClick={() => setIsJsonModalOpen(false)}
+                className="text-[#dc3545] hover:text-[#c82333] transition-colors p-1 bg-white rounded-sm"
+              >
+                <X className="w-5 h-5 stroke-[3px]" />
+              </button>
+            </div>
+            
+            {/* Body */}
+            <div className="p-4 bg-gray-50 flex flex-col gap-4 max-h-[80vh] overflow-y-auto">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px] text-gray-700 bg-white p-2 border border-gray-200 rounded-sm">
+                <p><span className="font-bold">GSTIN:</span> {companyDetails?.gstin || 'Not Provided'}</p>
+                <p><span className="font-bold">Period:</span> {dateRangeStr.replace('From ', '').replace(' To ', ' to ')} (fp: 072026)</p>
+                <p><span className="font-bold">File:</span> returns_072026_R1_{companyDetails?.gstin || 'offline'}.json</p>
+                <p><span className="font-bold">Schema:</span> GST3.2.4</p>
+              </div>
+              
+              {/* Table container */}
+              <div className="border border-gray-300 rounded-sm bg-white overflow-x-auto">
+                <table className="w-full border-collapse border border-gray-300 text-left">
+                  <thead>
+                    <tr className="bg-gray-700 text-white">
+                      <th className="py-2 px-3 border border-gray-400 text-[12px] font-bold text-center w-[35%] whitespace-nowrap">Particular</th>
+                      <th className="py-2 px-2 border border-gray-400 text-[12px] font-bold text-center leading-tight w-[7%] whitespace-nowrap">No. of<br/>Vouchers.</th>
+                      <th className="py-2 px-2 border border-gray-400 text-[12px] font-bold text-center w-[10%] whitespace-nowrap">Taxable Values</th>
+                      <th className="py-2 px-2 border border-gray-400 text-[12px] font-bold text-center w-[6%] whitespace-nowrap">IGST</th>
+                      <th className="py-2 px-2 border border-gray-400 text-[12px] font-bold text-center w-[6%] whitespace-nowrap">CGST</th>
+                      <th className="py-2 px-2 border border-gray-400 text-[12px] font-bold text-center w-[6%] whitespace-nowrap">SGST</th>
+                      <th className="py-2 px-2 border border-gray-400 text-[12px] font-bold text-center w-[6%] whitespace-nowrap">Cess</th>
+                      <th className="py-2 px-2 border border-gray-400 text-[12px] font-bold text-center w-[10%] whitespace-nowrap">Tax Amount</th>
+                      <th className="py-2 px-2 border border-gray-400 text-[12px] font-bold text-center w-[14%] whitespace-nowrap">Invoice<br/>Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {renderEmptyHeaderRow("B2B Invoices - 4A, 4B, 4C, 6B, 6C")}
+                    {renderRow("Taxable Sales", "b2b")}
+                    {renderRow("Reverse charge supplies", "reverseCharge")}
+                    
+                    {renderRow("B2C(Large) Invoices - 5A, 5B", "b2cLarge", "font-bold text-gray-800", "font-bold text-gray-700", false)}
+                    {renderRow("B2C(Small) Invoices - 7", "b2cSmall", "font-bold text-gray-800", "font-bold text-gray-700", false)}
+                    {renderRow("Credit/Debit Notes(Registered) - 9B", "cdnr", "font-bold text-gray-800", "font-bold text-gray-700", false)}
+                    {renderRow("Credit/Debit Notes(Unregistered) - 9B", "cdnur", "font-bold text-gray-800", "font-bold text-gray-700", false)}
+                    {renderRow("Exports Invoices -6A", "exports", "font-bold text-gray-800", "font-bold text-gray-700", false)}
+                    
+                    {renderEmptyHeaderRow("Tax Liability(Advances received) - 11A(1),11A(2)")}
+                    {renderEmptyHeaderRow("Adjustment of Advances - 11B(1), 11B(2)")}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Warning */}
+              <div className="bg-[#ffc107] p-3 rounded-sm flex flex-col gap-1 text-[13px] text-gray-900 font-medium">
+                <p className="font-bold">2 warning(s) — file can still download, fix before portal upload if needed:</p>
+                <ul className="list-disc pl-5 font-normal">
+                  <li>HSN/SAC details not provided for some items.</li>
+                  <li>Some invoices have missing place of supply.</li>
+                </ul>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="bg-white px-4 py-3 flex justify-end gap-2 border-t border-gray-200">
+              <button 
+                onClick={() => setIsJsonModalOpen(false)}
+                className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-1.5 rounded-sm text-[13px] font-medium transition-colors"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={handleDownloadJson}
+                className="bg-[#ffc107] hover:bg-[#e0a800] text-gray-900 px-4 py-1.5 rounded-sm text-[13px] font-medium transition-colors flex items-center gap-1.5"
+              >
+                <Download className="w-4 h-4" /> Download JSON
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Footer Buttons */}`
       <div className="fixed bottom-0 left-0 md:left-[220px] right-0 bg-white/90 backdrop-blur-sm border-t border-gray-200 p-2 sm:p-3 footer-btns z-40 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)]">
         <button 
           onClick={() => navigate(-1)}
@@ -352,10 +468,10 @@ export function Gstr1Summary() {
           <MessageCircle className="w-4 h-4 fill-white" />
         </button>
         <button 
-          onClick={handleExportExcel}
+          onClick={() => setIsJsonModalOpen(true)}
           disabled={loading}
           className="bg-[#ffc107] hover:bg-[#e0a800] text-gray-900 text-[13px] font-medium px-4 py-1.5 rounded-[3px] flex items-center justify-center gap-1.5 shadow-sm transition-colors disabled:opacity-70">
-          {loading ? <Loader className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Export to Excel Json
+          {loading ? <Loader className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Export to Json
         </button>
         <button 
           onClick={handleExportCSV}

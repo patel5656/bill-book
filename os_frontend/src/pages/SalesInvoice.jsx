@@ -730,7 +730,7 @@ export function SalesInvoice() {
                   onChange={(val) => {
                     setSelectedCustomerId(val);
                     if (val) {
-                      const c = customers.find(x => x.id === parseInt(val));
+                      const c = customers.find(x => String(x.id) === String(val));
                       if (c) setCustomerInput(c.name);
                     } else {
                       setCustomerInput('');
@@ -750,6 +750,9 @@ export function SalesInvoice() {
                   }}
                 />
               </div>
+              <button title="Click here to view the Latest invoice of the selected party" onClick={() => alert("Click here to view the Latest invoice of the selected party")} className="bg-[#17a2b8] hover:bg-[#138496] text-white px-2.5 py-1.5 rounded-[3px] flex items-center justify-center shadow-sm h-[32px] transition-colors">
+                <Search className="w-4 h-4" strokeWidth={3} />
+              </button>
               <button 
                 onClick={() => handleHoldInvoice()}
                 className="bg-[#6c757d] hover:bg-[#5a6268] text-white px-3 py-1.5 rounded-[3px] text-[13px] font-bold shadow-sm flex items-center gap-1.5 transition-colors"

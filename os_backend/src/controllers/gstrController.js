@@ -109,7 +109,16 @@ exports.getGstr1Summary = async (req, res) => {
       summary.total.invoiceAmt += (invoiceAmt * m);
     });
 
-    res.status(200).json({ success: true, data: summary });
+    const companyInfo = await prisma.company.findUnique({
+      where: { id: companyId },
+      include: { branches: { take: 1 } }
+    });
+    const companyData = {
+      name: companyInfo?.name || '',
+      gstin: (companyInfo?.branches && companyInfo.branches.length > 0) ? companyInfo.branches[0].gstin || '' : ''
+    };
+
+    res.status(200).json({ success: true, data: summary, company: companyData });
   } catch (error) {
     console.error('Error fetching GSTR-1 summary:', error);
     res.status(500).json({ success: false, message: 'Server error', error: error.message });
@@ -222,7 +231,16 @@ exports.getGstr2Summary = async (req, res) => {
       summary.total.invoiceAmt += (invoiceAmt * m);
     });
 
-    res.status(200).json({ success: true, data: summary });
+    const companyInfo = await prisma.company.findUnique({
+      where: { id: companyId },
+      include: { branches: { take: 1 } }
+    });
+    const companyData = {
+      name: companyInfo?.name || '',
+      gstin: (companyInfo?.branches && companyInfo.branches.length > 0) ? companyInfo.branches[0].gstin || '' : ''
+    };
+
+    res.status(200).json({ success: true, data: summary, company: companyData });
   } catch (error) {
     console.error('Error fetching GSTR-2 summary:', error);
     res.status(500).json({ success: false, message: 'Server error', error: error.message });

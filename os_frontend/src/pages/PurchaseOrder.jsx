@@ -17,7 +17,8 @@ import {
   PauseCircle,
   Plus,
   Filter,
-  Settings
+  Settings,
+  SlidersHorizontal
 } from 'lucide-react';
 import { cn } from '../utils';
 import { ImportInvoiceAIModal } from '../components/ImportInvoiceAIModal';
@@ -47,6 +48,7 @@ export function PurchaseOrder() {
   const [selectedProductId, setSelectedProductId] = useState('');
   const [paymentMode, setPaymentMode] = useState('Credit');
   const [showConvertDropdown, setShowConvertDropdown] = useState(false);
+  const [dateFilter, setDateFilter] = useState('Today');
 
   const [isSupplierModalOpen, setIsSupplierModalOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState(null);
@@ -491,6 +493,9 @@ export function PurchaseOrder() {
                   onDelete={handleDeleteSupplier}
                 />
               </div>
+              <button title="Click here to view the Latest invoice of the selected party" onClick={() => alert("Click here to view the Latest invoice of the selected party")} className="bg-[#17a2b8] hover:bg-[#138496] text-white px-2.5 py-1.5 rounded-[3px] flex items-center justify-center shadow-sm h-[32px] transition-colors">
+                <Search className="w-4 h-4" strokeWidth={3} />
+              </button>
               <button 
                 onClick={() => handleHoldInvoice()}
                 className="bg-[#6c757d] hover:bg-[#5a6268] text-white px-3 py-1.5 rounded-[3px] text-[13px] font-bold shadow-sm flex items-center gap-1.5 transition-colors"
@@ -521,33 +526,30 @@ export function PurchaseOrder() {
                  </button>
                </div>
              </div>
-             <div className="flex items-center justify-end w-full sm:max-w-[320px]">
-               <label className="text-[13px] font-bold text-gray-800 w-[80px] text-right mr-2">Date :</label>
-               <div className="flex-1 flex items-center relative">
-                 <input 
-                   ref={dateInputRef}
-                   type="date"
-                   value={invoiceDate}
-                   onChange={(e) => setInvoiceDate(e.target.value)}
-                   className="absolute w-0 h-0 opacity-0 -z-10"
-                 />
-                 <input 
-                   type="text" 
-                   readOnly
-                   value={formatDisplayDate(invoiceDate)}
-                   className="w-full min-w-0 border border-gray-300 border-r-0 rounded-l-[3px] px-3 py-1 text-[13px] bg-white text-gray-600 outline-none"
-                 />
-                 <button 
-                   onClick={() => {
-                     try {
-                       dateInputRef.current?.showPicker();
-                     } catch (e) {
-                       dateInputRef.current?.focus();
-                     }
-                   }}
-                   className="min-w-0 border border-gray-300 border-l-0 px-2 py-1 rounded-r-[3px] bg-white text-gray-500 hover:bg-gray-50 transition-colors"
+             <div className="flex flex-col items-end w-full sm:max-w-[320px]">
+               <div className="flex items-center gap-2 mb-1 mr-1">
+                 <span className="text-[13px] font-bold text-gray-800">Date</span>
+                 <span className="text-[12px] font-medium text-blue-500">({formatDisplayDate(invoiceDate)})</span>
+               </div>
+               <div className="flex flex-wrap items-center gap-2 justify-end w-full">
+                 <select 
+                   value={dateFilter}
+                   onChange={(e) => setDateFilter(e.target.value)}
+                   className="border border-gray-300 rounded-[3px] px-3 py-1 text-[13px] outline-none text-gray-800 bg-white shadow-sm min-w-[130px] cursor-pointer"
                  >
-                   <Calendar className="w-4 h-4" />
+                   <option>Today</option>
+                   <option>Yesterday</option>
+                   <option>Last 7 Days</option>
+                   <option>Last 30 Days</option>
+                   <option>Last Month</option>
+                   <option>This Month</option>
+                   <option>Custom Range</option>
+                 </select>
+                 <button className="flex items-center gap-1 bg-[#007bff] hover:bg-[#0069d9] text-white px-3 py-1 rounded-[3px] text-[13px] font-medium transition-colors shadow-sm whitespace-nowrap">
+                   <Search className="w-4 h-4" /> Search
+                 </button>
+                 <button className="bg-[#6c757d] hover:bg-[#5a6268] text-white p-1 rounded-[3px] transition-colors shadow-sm">
+                   <SlidersHorizontal className="w-4 h-4" />
                  </button>
                </div>
              </div>
@@ -661,6 +663,14 @@ export function PurchaseOrder() {
                       onChange={(e) => setBatchNo(e.target.value)}
                       onClick={() => setActiveBatchDropdownOpen(true)}
                       onBlur={() => setTimeout(() => setActiveBatchDropdownOpen(false), 200)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && activeBatchDropdownOpen && batchNo) {
+                          e.preventDefault();
+                          setActiveBatchDropdownOpen(false);
+                          setTempBatchData({ batchNo: batchNo || '', expDate: expDate || '' });
+                          setIsBatchModalOpen(true);
+                        }
+                      }}
                       placeholder="Batch No" 
                       className="w-full h-full bg-transparent text-[12px] outline-none text-gray-800 font-bold" 
                     />

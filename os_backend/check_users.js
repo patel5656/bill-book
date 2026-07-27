@@ -15,7 +15,7 @@ async function main() {
     // Create a company if none exists
     const company = await p.company.create({
       data: {
-        name: 'OS Booking Pvt Ltd',
+        name: 'Swayam Bill Book Pvt Ltd',
         ownerName: 'Admin',
         ownerEmail: 'company@osbooks.com',
         status: 'ACTIVE'

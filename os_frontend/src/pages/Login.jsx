@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogIn, Mail, Lock, ShieldCheck, TrendingUp, ArrowLeft } from 'lucide-react';
+import { LogIn, Mail, Lock, ShieldCheck, TrendingUp, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import apiClient from '../api/apiClient';
 
 export const Login = () => {
   // Autofill credentials setup
-  const [email, setEmail] = useState('admin@gmail.com');
-  const [password, setPassword] = useState('123456');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [loginType, setLoginType] = useState('admin');
@@ -14,13 +15,8 @@ export const Login = () => {
 
   const handleLoginTypeSwitch = (type) => {
     setLoginType(type);
-    if (type === 'superadmin') {
-      setEmail('admin@osbooks.com');
-      setPassword('securepassword');
-    } else {
-      setEmail('admin@gmail.com');
-      setPassword('123456');
-    }
+    setEmail('');
+    setPassword('');
   };
 
   const handleLogin = async (e) => {
@@ -119,7 +115,7 @@ export const Login = () => {
 
         {/* Footer */}
         <div className="relative z-10 text-indigo-200/60 text-sm">
-          &copy; {new Date().getFullYear()} OS Booking. All rights reserved.
+          &copy; {new Date().getFullYear()} Swayam Bill Book. All rights reserved.
         </div>
       </div>
 
@@ -219,7 +215,7 @@ export const Login = () => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="block w-full pl-12 pr-4 py-3.5 border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all duration-200 bg-white shadow-sm sm:text-sm"
-                    placeholder="admin@osbooking.com"
+                    placeholder="admin@swayambillbook.com"
                   />
                 </div>
               </div>
@@ -239,14 +235,27 @@ export const Login = () => {
                   <input
                     id="password"
                     name="password"
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="block w-full pl-12 pr-4 py-3.5 border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all duration-200 bg-white shadow-sm sm:text-sm"
+                    className="block w-full pl-12 pr-12 py-3.5 border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all duration-200 bg-white shadow-sm sm:text-sm"
                     placeholder="••••••••"
                   />
+                  <div className="absolute inset-y-0 right-0 pr-4 flex items-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="text-gray-400 hover:text-indigo-600 focus:outline-none transition-colors"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-5 w-5" />
+                      ) : (
+                        <Eye className="h-5 w-5" />
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

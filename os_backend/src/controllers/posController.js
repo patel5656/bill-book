@@ -58,7 +58,7 @@ exports.getQuickItems = async (req, res) => {
 
 exports.checkout = async (req, res) => {
   const companyId = req.user.companyId;
-  const { customerId, items, paymentModes, totalAmount, loyaltyPointsUsed, redeemedPoints, loyaltyDiscountValue } = req.body;
+  const { customerId, items, paymentModes, totalAmount, loyaltyPointsUsed, redeemedPoints, loyaltyDiscountValue, offerId } = req.body;
   const pointsToRedeem = parseInt(redeemedPoints, 10) || parseInt(loyaltyPointsUsed, 10) || 0;
 
   if (!Array.isArray(items) || items.length === 0) {
@@ -149,6 +149,12 @@ exports.checkout = async (req, res) => {
         include: { items: true }
       });
 
+      if (offerId) {
+        await tx.offer.update({
+          where: { id: parseInt(offerId, 10) },
+          data: { usage: { increment: 1 } }
+        });
+      }
       await tx.auditLog.create({
         data: {
           actionType: 'POS_CHECKOUT',

@@ -134,9 +134,9 @@ export function ItemMaster() {
     doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, 30);
     doc.text(`View Mode: ${viewMode === 'boms' ? 'BOM List' : 'Item List'}`, 14, 36);
 
-    let headers = [['#', 'Item Name', 'Variants/IMEI', 'Category', 'Brand', 'SKU', 'Barcode', 'MRP', 'Sale Price', 'Stock', 'Is BOM']];
+    let headers = [['#', 'Item Name', 'Variants/IMEI', 'Category', 'Brand', 'SKU', 'Barcode', 'MRP', 'Sale Price', 'Loyalty Pts', 'Stock', 'Is BOM']];
     if (viewMode === 'boms') {
-      headers = [['#', 'Item Name', 'BOM Name', 'Components', 'Variants/IMEI', 'Category', 'Brand', 'SKU', 'MRP', 'Sale Price', 'Stock']];
+      headers = [['#', 'Item Name', 'BOM Name', 'Components', 'Variants/IMEI', 'Category', 'Brand', 'SKU', 'MRP', 'Sale Price', 'Loyalty Pts', 'Stock']];
     }
 
     const tableData = filteredRows.map((row, idx) => {
@@ -162,6 +162,7 @@ export function ItemMaster() {
           row.sku || '-',
           `Rs.${row.mrp || 0}`,
           `Rs.${row.price || 0}`,
+          (row.creditSalePrice || 0).toString(),
           (row.qty || 0).toString()
         ];
       } else {
@@ -175,6 +176,7 @@ export function ItemMaster() {
           row.barcode || '-',
           `Rs.${row.mrp || 0}`,
           `Rs.${row.price || 0}`,
+          (row.creditSalePrice || 0).toString(),
           (row.qty || 0).toString(),
           row.hasBom ? 'Yes' : 'No'
         ];
@@ -305,7 +307,7 @@ export function ItemMaster() {
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-gray-50 border-y border-gray-200 text-gray-600 text-[13px]">
+                <tr className="bg-gray-50 border-y border-gray-200 text-gray-600 text-[13px] whitespace-nowrap">
                   <th className="py-2 px-3 font-medium">#</th>
                   <th className="py-2 px-3 font-medium">Item Name</th>
                   {viewMode === 'boms' && <th className="py-2 px-3 font-medium">BOM Name</th>}
@@ -318,8 +320,9 @@ export function ItemMaster() {
                   <th className="py-2 px-3 font-medium text-right">Purchase Price</th>
                   <th className="py-2 px-3 font-medium text-right">MRP</th>
                   <th className="py-2 px-3 font-medium text-right">Sale Price</th>
+                  <th className="py-2 px-3 font-medium text-right">Loyalty Pts</th>
                   <th className="py-2 px-3 font-medium text-right">Stock</th>
-                  <th className="py-2 px-3 font-medium text-right">Actions</th>
+                  <th className="py-2 px-3 pr-5 font-medium text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -333,7 +336,7 @@ export function ItemMaster() {
                   }
 
                   return (
-                  <tr key={row.id} className="border-b border-gray-100 hover:bg-gray-50 text-[13px] transition-colors">
+                  <tr key={row.id} className="border-b border-gray-100 hover:bg-gray-50 text-[13px] transition-colors whitespace-nowrap">
                     <td className="py-2 px-3 text-gray-500">{idx + 1}</td>
                     <td className="py-2 px-3 font-bold text-[#4F46E5]">
                       {row.name}
@@ -364,6 +367,7 @@ export function ItemMaster() {
                     <td className="py-2 px-3 text-gray-500 font-medium text-right">₹{row.purchasePrice || 0}</td>
                     <td className="py-2 px-3 text-gray-500 font-medium text-right">₹{row.mrp}</td>
                     <td className="py-2 px-3 text-gray-800 font-bold text-right">₹{row.price}</td>
+                    <td className="py-2 px-3 text-blue-600 font-bold text-right">{row.creditSalePrice || 0}</td>
                     <td className="py-2 px-3 text-gray-800 font-bold text-right">
                       {row.qty < 20 ? (
                         <span className="text-red-600">{row.qty}</span>
@@ -371,8 +375,8 @@ export function ItemMaster() {
                         row.qty
                       )}
                     </td>
-                    <td className="py-2 px-3">
-                      <div className="flex items-center justify-end gap-1.5">
+                    <td className="py-2 px-3 pr-5">
+                      <div className="flex items-center justify-end gap-0.5">
                         <button 
                           onClick={() => handleEdit(row)} 
                           className="text-[#28a745] hover:bg-green-50 p-1.5 rounded-[3px] transition-colors"
@@ -402,7 +406,7 @@ export function ItemMaster() {
                 )})}
                 {filteredRows.length === 0 && (
                   <tr>
-                    <td colSpan={viewMode === 'boms' ? "13" : "11"} className="py-8 text-center text-gray-500 text-[13px]">
+                    <td colSpan={viewMode === 'boms' ? "14" : "12"} className="py-8 text-center text-gray-500 text-[13px]">
                       No {viewMode === 'boms' ? 'BOMs' : 'Items'} found matching your filters.
                     </td>
                   </tr>

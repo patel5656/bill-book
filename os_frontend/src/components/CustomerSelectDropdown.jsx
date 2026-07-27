@@ -53,7 +53,7 @@ export function CustomerSelectDropdown({ customers, value, customValue, onChange
     }
   }, [isOpen]);
 
-  const selectedcustomer = customers.find(s => s.id === parseInt(value)) || null;
+  const selectedcustomer = customers.find(s => String(s.id) === String(value)) || null;
 
   const filteredcustomers = customers.filter(s => {
     if (!searchTerm) return true;
@@ -125,7 +125,6 @@ export function CustomerSelectDropdown({ customers, value, customValue, onChange
 
   const handleSelect = (customerId) => {
     onChange(customerId);
-    if (onCustomChange) onCustomChange('');
     setIsOpen(false);
     setSearchTerm('');
   };

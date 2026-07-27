@@ -12,7 +12,9 @@ import {
   ShoppingCart,
   Coins,
   Calculator,
-  Info
+  Info,
+  Eye,
+  Printer
 } from 'lucide-react';
 import { CollectionReportModal } from '../components/CollectionReportModal';
 
@@ -272,9 +274,15 @@ export function PurchaseReturn() {
                           {row.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-center">
-                        <button className="text-[#007bff] hover:text-[#0056b3] font-medium text-[13px] mr-3">View</button>
-                        <button className="text-gray-500 hover:text-gray-700 font-medium text-[13px]">Print</button>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-center gap-2">
+                          <button className="text-[#007bff] hover:text-[#0056b3] bg-[#e6f2ff] p-1.5 rounded-sm transition-colors" title="View">
+                            <Eye className="w-4 h-4" />
+                          </button>
+                          <button className="text-gray-600 hover:text-gray-900 bg-gray-100 p-1.5 rounded-sm transition-colors" title="Print">
+                            <Printer className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))

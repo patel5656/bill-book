@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   X, Search, Calendar, DownloadCloud, RefreshCw, PlusSquare,
-  Edit, Check, Printer, ChevronDown, PlusCircle, Grip, Trash2, Image, Settings, PauseCircle, Filter
+  Edit, Check, Printer, ChevronDown, PlusCircle, Grip, Trash2, Image, Settings, PauseCircle, Filter, SlidersHorizontal
 } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
 import apiClient from '../api/apiClient';
@@ -49,6 +49,7 @@ export function PurchaseInvoice() {
 
   const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
   const [invoiceToDate, setInvoiceToDate] = useState(new Date().toISOString().split('T')[0]);
+  const [dateFilter, setDateFilter] = useState('Today');
   const [focusedRow, setFocusedRow] = useState(null);
 
   const formatDisplayDate = (dateString) => {
@@ -84,7 +85,7 @@ export function PurchaseInvoice() {
   const [invoiceNo, setInvoiceNo] = useState("");
   const [customerStats, setCustomerStats] = useState(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [holdSuccessMsg, setHoldSuccessMsg] = useState("");
+  const [heldCompanies, setHeldCompanies] = useState([]);
 
   useEffect(() => {
     if (selectedSupplierId) {
@@ -564,7 +565,7 @@ export function PurchaseInvoice() {
       const res = await apiClient.post(`/inventory/${transactionType}`, payload);
       if (res.data) {
         const custName = suppliers.find(c => c.id === parseInt(selectedSupplierId))?.name || supplierInput.split('-')[0].trim();
-        setHoldSuccessMsg(`Hold: ${custName}`);
+        setHeldCompanies(prev => [...prev, custName]);
         
         // Reset form
         setRows([createEmptyRow()]);
@@ -626,12 +627,19 @@ export function PurchaseInvoice() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <label className="text-[13px] font-bold text-gray-800">Company Name {paymentMode === 'Cash' && <span className="text-gray-500 font-normal">(Optional)</span>}</label>
-                {holdSuccessMsg && (
-                  <div className="flex items-center gap-1 bg-green-50 text-green-700 px-2 py-0.5 rounded-[3px] border border-green-200">
-                    <span className="text-[12px] font-bold">{holdSuccessMsg}</span>
-                    <button onClick={(e) => { e.preventDefault(); setHoldSuccessMsg(""); }} className="hover:text-green-900 transition-colors cursor-pointer">
-                      <X className="w-3.5 h-3.5" strokeWidth={3} />
-                    </button>
+                {heldCompanies.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {heldCompanies.map((comp, idx) => (
+                      <div key={idx} className="flex items-center gap-1 bg-green-50 text-green-700 px-2 py-0.5 rounded-[3px] border border-green-200">
+                        <span className="text-[12px] font-bold">Hold: {comp}</span>
+                        <button onClick={(e) => { 
+                          e.preventDefault(); 
+                          setHeldCompanies(prev => prev.filter((_, i) => i !== idx)); 
+                        }} className="hover:text-green-900 transition-colors cursor-pointer">
+                          <X className="w-3.5 h-3.5" strokeWidth={3} />
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
@@ -656,6 +664,9 @@ export function PurchaseInvoice() {
                   onDelete={handleDeleteSupplier}
                 />
               </div>
+              <button title="Click here to view the Latest invoice of the selected party" onClick={() => alert("Click here to view the Latest invoice of the selected party")} className="bg-[#17a2b8] hover:bg-[#138496] text-white px-2.5 py-1.5 rounded-[3px] flex items-center justify-center shadow-sm h-[32px] transition-colors">
+                <Search className="w-4 h-4" strokeWidth={3} />
+              </button>
               <button 
                 onClick={() => handleHoldInvoice()}
                 className="bg-[#6c757d] hover:bg-[#5a6268] text-white px-3 py-1.5 rounded-[3px] text-[13px] font-bold shadow-sm flex items-center gap-1.5 transition-colors"
@@ -700,26 +711,31 @@ export function PurchaseInvoice() {
                  />
                </div>
              </div>
-             <div className="flex items-center justify-end w-full">
-               <div className="flex items-center gap-2">
-                 <label className="text-[13px] font-bold text-gray-800">From:</label>
-                 <div className="relative">
-                   <input 
-                     type="date"
-                     value={invoiceDate}
-                     onChange={e => setInvoiceDate(e.target.value)}
-                     className="w-[130px] border border-gray-300 rounded-[3px] px-2 py-1 text-[13px] bg-white text-gray-800 outline-none focus:border-[#4F46E5]"
-                   />
-                 </div>
-                 <label className="text-[13px] font-bold text-gray-800 ml-2">To:</label>
-                 <div className="relative">
-                   <input 
-                     type="date"
-                     value={invoiceToDate}
-                     onChange={e => setInvoiceToDate(e.target.value)}
-                     className="w-[130px] border border-gray-300 rounded-[3px] px-2 py-1 text-[13px] bg-white text-gray-800 outline-none focus:border-[#4F46E5]"
-                   />
-                 </div>
+             <div className="flex flex-col items-end w-full sm:max-w-[320px]">
+               <div className="flex items-center gap-2 mb-1 mr-1">
+                 <span className="text-[13px] font-bold text-gray-800">Date</span>
+                 <span className="text-[12px] font-medium text-blue-500">({formatDisplayDate(invoiceDate)})</span>
+               </div>
+               <div className="flex flex-wrap items-center gap-2 justify-end w-full">
+                 <select 
+                   value={dateFilter}
+                   onChange={(e) => setDateFilter(e.target.value)}
+                   className="border border-gray-300 rounded-[3px] px-3 py-1 text-[13px] outline-none text-gray-800 bg-white shadow-sm min-w-[130px] cursor-pointer"
+                 >
+                   <option>Today</option>
+                   <option>Yesterday</option>
+                   <option>Last 7 Days</option>
+                   <option>Last 30 Days</option>
+                   <option>Last Month</option>
+                   <option>This Month</option>
+                   <option>Custom Range</option>
+                 </select>
+                 <button className="flex items-center gap-1 bg-[#007bff] hover:bg-[#0069d9] text-white px-3 py-1 rounded-[3px] text-[13px] font-medium transition-colors shadow-sm whitespace-nowrap">
+                   <Search className="w-4 h-4" /> Search
+                 </button>
+                 <button className="bg-[#6c757d] hover:bg-[#5a6268] text-white p-1 rounded-[3px] transition-colors shadow-sm">
+                   <SlidersHorizontal className="w-4 h-4" />
+                 </button>
                </div>
              </div>
           </div>
