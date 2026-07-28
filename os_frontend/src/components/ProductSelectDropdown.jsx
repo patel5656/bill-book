@@ -2,8 +2,10 @@ import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Edit, Trash2, Filter, ChevronDown, Package, ScanBarcode, X } from 'lucide-react';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
+import { useSettings } from '../context/SettingsContext';
 
 export function ProductSelectDropdown({ products, value, onChange, onEdit, onDelete, showPurchasePrice, searchMode = 'Product Name' }) {
+  const { settings } = useSettings();
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const dropdownRef = useRef(null);
@@ -134,7 +136,25 @@ export function ProductSelectDropdown({ products, value, onChange, onEdit, onDel
         onClick={() => setIsOpen(!isOpen)}
       >
         <span className="truncate flex-1 text-left">
-          {selectedProduct ? `${selectedProduct.name} - SKU: ${selectedProduct.sku ? selectedProduct.sku.replace(/-\d{9,}.*$/, '') : ''}` : <span className="text-gray-400 font-normal">Enter {searchMode}</span>}
+          {(() => {
+            if (!selectedProduct) return <span className="text-gray-400 font-normal">Enter {searchMode}</span>;
+            let skuStr = selectedProduct.sku ? ` - SKU: ${selectedProduct.sku.replace(/-\d{9,}.*$/, '')}` : '';
+            let subItemsList = [];
+            if (selectedProduct.subItems) {
+              try {
+                subItemsList = typeof selectedProduct.subItems === 'string' ? JSON.parse(selectedProduct.subItems) : selectedProduct.subItems;
+              } catch (e) {}
+            }
+            let variantStr = '';
+            if (settings?.manageVariants) {
+              if (Array.isArray(subItemsList) && subItemsList.length > 0) {
+                variantStr = ` (${subItemsList.length} Variant${subItemsList.length > 1 ? 's' : ''}: ${subItemsList.map(v => [v.size, v.color].filter(Boolean).join('/')).filter(Boolean).join(', ')})`;
+              } else if (selectedProduct.colour || selectedProduct.colorVariant || selectedProduct.size) {
+                variantStr = ` (${[selectedProduct.size ? `Size: ${selectedProduct.size}` : '', (selectedProduct.colour || selectedProduct.colorVariant) ? `Color: ${selectedProduct.colour || selectedProduct.colorVariant}` : ''].filter(Boolean).join(', ')})`;
+              }
+            }
+            return `${selectedProduct.name}${skuStr}${variantStr}`;
+          })()}
         </span>
         <div className="flex items-center gap-1 ml-1" onClick={(e) => e.stopPropagation()}>
           {selectedProduct && (
@@ -233,6 +253,37 @@ export function ProductSelectDropdown({ products, value, onChange, onEdit, onDel
                   >
                     <div className="flex-1 flex flex-col min-w-0 pr-4">
                       <span className="text-[13px] font-bold text-gray-800 truncate">{p.name}</span>
+                      {(() => {
+                        if (!settings?.manageVariants) return null;
+                        let subItemsList = [];
+                        if (p.subItems) {
+                          try {
+                            subItemsList = typeof p.subItems === 'string' ? JSON.parse(p.subItems) : p.subItems;
+                          } catch (e) {}
+                        }
+                        if (Array.isArray(subItemsList) && subItemsList.length > 0) {
+                          return (
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                              <span className="text-[10px] bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded font-bold">
+                                {subItemsList.length} Variant{subItemsList.length > 1 ? 's' : ''}:
+                              </span>
+                              {subItemsList.map((v, vIdx) => (
+                                <span key={vIdx} className="text-[10px] bg-gray-100 border border-gray-200 text-gray-700 px-1.5 py-0.5 rounded font-medium">
+                                  {[v.size ? `Size: ${v.size}` : '', v.color ? `Color: ${v.color}` : '', v.price ? `₹${v.price}` : ''].filter(Boolean).join(' ')}
+                                </span>
+                              ))}
+                            </div>
+                          );
+                        } else if (p.size || p.colour || p.colorVariant) {
+                          return (
+                            <div className="flex items-center gap-2 mt-0.5">
+                              {p.size && <span className="text-[10px] bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded font-bold">Size: {p.size}</span>}
+                              {(p.colour || p.colorVariant) && <span className="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-bold">Color: {p.colour || p.colorVariant}</span>}
+                            </div>
+                          );
+                        }
+                        return null;
+                      })()}
                       {p.description && (
                         <span className="text-[11px] text-gray-500 truncate mt-0.5 pr-2 block" title={p.description}>
                           {p.description}

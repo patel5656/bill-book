@@ -32,7 +32,10 @@ export function SettingsProvider({ children }) {
   });
 
   useEffect(() => {
-    // Sync initial settings from backend
+    // Sync initial settings from backend if user is logged in
+    const token = localStorage.getItem('token');
+    if (!token) return;
+
     apiClient.get('/settings')
       .then(res => {
         if (res.data.success && res.data.data) {

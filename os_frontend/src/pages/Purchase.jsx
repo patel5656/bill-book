@@ -20,7 +20,10 @@ import {
   Banknote,
   Download,
   Building,
-  Upload
+  Upload,
+  Trash2,
+  Edit,
+  Printer
 } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
 export function Purchase() {
@@ -168,6 +171,27 @@ export function Purchase() {
     // Local filter is already applied to filteredInvoices
   };
 
+  const handleDeleteInvoice = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this invoice?")) return;
+    try {
+      const { default: apiClient } = await import('../api/apiClient');
+      await apiClient.delete(`/inventory/${id}`);
+      fetchInvoices();
+    } catch (err) {
+      console.error(err);
+      alert("Failed to delete invoice");
+    }
+  };
+
+  const handleEditInvoice = (id) => {
+    const route = isPurchaseOrder ? '/admin/create_invoices/company_purchase_order' : '/admin/create_invoices/company_purchase';
+    navigate(`${route}?id=${id}`);
+  };
+
+  const handlePrintInvoice = (invoiceNo) => {
+    window.open(`/bill/${invoiceNo}`, '_blank');
+  };
+
   return (
     <div className="bg-[#f4f6f9] min-h-[calc(100vh-45px)] flex flex-col p-3 relative">
       <div className="bg-white rounded shadow-sm border border-gray-200 flex-1 flex flex-col overflow-hidden">
@@ -283,36 +307,83 @@ export function Purchase() {
         </div>
 
         {/* Main Content Area */}
-        <div className="flex-1 bg-white overflow-auto custom-scrollbar">
-          <table className="w-full text-left border-collapse">
-            <thead className="bg-[#343a40] text-white sticky top-0">
-              <tr>
-                <th className="px-3 py-2 text-[13px] font-bold border-r border-gray-600 whitespace-nowrap">Date</th>
-                <th className="px-3 py-2 text-[13px] font-bold border-r border-gray-600 whitespace-nowrap">Invoice No</th>
-                <th className="px-3 py-2 text-[13px] font-bold border-r border-gray-600 whitespace-nowrap w-full">Party Name</th>
-                <th className="px-3 py-2 text-[13px] font-bold border-r border-gray-600 text-right whitespace-nowrap">Amount</th>
-                <th className="px-3 py-2 text-[13px] font-bold border-r border-gray-600 text-center whitespace-nowrap">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredInvoices.map((invoice, index) => (
-                <tr key={invoice.id} className="border-b border-gray-200 hover:bg-gray-50 transition-colors">
-                  <td className="px-3 py-2 border-r border-gray-200 text-[13px] text-gray-700 whitespace-nowrap">{new Date(invoice.date).toLocaleDateString()}</td>
-                  <td className="px-3 py-2 border-r border-gray-200 text-[13px] text-[#007bff] font-medium whitespace-nowrap">{invoice.invoiceNo}</td>
-                  <td className="px-3 py-2 border-r border-gray-200 text-[13px] text-[#007bff] font-bold w-full">{invoice.customer?.name || 'Unknown'}</td>
-                  <td className="px-3 py-2 border-r border-gray-200 text-right text-[13px] text-gray-800 font-bold whitespace-nowrap">{formatAmount(invoice.totalAmount)}</td>
-                  <td className="px-3 py-2 border-r border-gray-200 text-center whitespace-nowrap">
-                    <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${invoice.status === 'PAID' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>{invoice.status}</span>
-                  </td>
-                </tr>
-              ))}
-              {filteredInvoices.length === 0 && (
-                <tr>
-                  <td colSpan="5" className="px-3 py-8 text-center text-[14px] text-gray-500">No data found.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+        <div className="flex-1 bg-[#f0f2f5] overflow-auto custom-scrollbar p-3">
+          <div className="max-w-[1200px] mx-auto space-y-3">
+            {filteredInvoices.map((invoice, index) => {
+              const paidAmount = invoice.status === 'PAID' ? invoice.totalAmount : 0;
+              const balanceAmount = invoice.totalAmount - paidAmount;
+              const currentBalance = invoice.customer?.currentBalance || invoice.totalAmount;
+              const formattedDate = formatDisplayDate(invoice.date);
+
+              return (
+                <div key={invoice.id} className="bg-white rounded-[5px] shadow-sm border border-gray-200 p-3">
+                  <div className="flex justify-between items-start">
+                    
+                    {/* Left Side */}
+                    <div className="flex flex-col">
+                      <div className="flex items-center gap-1.5 text-gray-500 mb-1">
+                        <span className="font-bold text-[14px] text-gray-800">{index + 1}.</span>
+                        <input type="checkbox" className="w-3.5 h-3.5 cursor-pointer rounded-sm border-gray-300" />
+                        <span className="text-[12.5px] ml-1">#Invoice No : {invoice.invoiceNo}</span>
+                      </div>
+                      <div className="text-[15px] font-medium text-gray-700 leading-tight">
+                        {invoice.customer?.name || 'Unknown Supplier'}
+                      </div>
+                      <div className="text-[12px] font-bold text-gray-800 mt-1">
+                        User : {invoice.user?.name || 'SUPERADMIN'}
+                      </div>
+                    </div>
+
+                    {/* Right Side */}
+                    <div className="flex flex-col items-end text-right">
+                      <span className="text-[12.5px] text-gray-500 mb-1">{formattedDate}</span>
+                      <span className="text-[18px] font-bold text-gray-900 leading-none mb-1">
+                        {formatAmount(invoice.totalAmount)}
+                      </span>
+                      <span className="text-[11.5px] text-gray-500 leading-tight">
+                        Paid : {formatAmount(paidAmount)}
+                      </span>
+                      <span className="text-[11.5px] font-bold text-gray-800 leading-tight">
+                        Balance : {formatAmount(balanceAmount)}
+                      </span>
+                      <span className="text-[11.5px] text-gray-500 leading-tight mt-0.5">
+                        Current Balance : {formatAmount(currentBalance)}
+                      </span>
+                    </div>
+
+                  </div>
+
+                  {/* Actions Bottom Bar */}
+                  <div className="border-t border-gray-100 mt-3 pt-3 flex justify-between items-center px-1">
+                    <button 
+                      onClick={() => handlePrintInvoice(invoice.invoiceNo)}
+                      className="text-[#ffc107] border border-[#ffc107] hover:bg-[#fff9e6] px-4 py-1.5 rounded-[4px] text-[13px] font-medium flex items-center gap-1.5 transition-colors"
+                    >
+                      <Printer className="w-4 h-4" /> Print
+                    </button>
+                    <button 
+                      onClick={() => handleEditInvoice(invoice.id)}
+                      className="text-[#17a2b8] border border-[#17a2b8] hover:bg-[#eaf6f8] px-4 py-1.5 rounded-[4px] text-[13px] font-medium flex items-center gap-1.5 transition-colors"
+                    >
+                      <Edit className="w-4 h-4" /> Edit
+                    </button>
+                    <button 
+                      onClick={() => handleDeleteInvoice(invoice.id)}
+                      className="text-[#dc3545] border border-[#dc3545] hover:bg-[#fdf2f3] px-4 py-1.5 rounded-[4px] text-[13px] font-medium flex items-center gap-1.5 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" /> Delete
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+            
+            {filteredInvoices.length === 0 && (
+              <div className="bg-white p-8 text-center text-gray-500 rounded-[5px] shadow-sm border border-gray-200">
+                No invoices found matching the criteria.
+              </div>
+            )}
+          </div>
         </div>
 
       </div>

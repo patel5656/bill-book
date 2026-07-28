@@ -8,6 +8,12 @@ export function AuditLogProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   const fetchLogs = useCallback(async () => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       const res = await apiClient.get('/audit-logs');

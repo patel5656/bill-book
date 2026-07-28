@@ -10,41 +10,10 @@ import {
 import { PieChart, BarChart2, LineChart } from 'lucide-react';
 import { cn } from '../utils';
 
-export function ChartSection({ chartData }) {
+export function ChartSection({ chartData, chartData12Months }) {
   const [timeframe, setTimeframe] = React.useState('30days');
-  
-  const dummyData = [
-    { name: '29-May-26', sales: 7400 },
-    { name: '31-May-26', sales: 500 },
-    { name: '01-Jun-26', sales: 200 },
-    { name: '02-Jun-26', sales: 8000 },
-    { name: '05-Jun-26', sales: 800 },
-    { name: '08-Jun-26', sales: 100 },
-    { name: '09-Jun-26', sales: 800 },
-    { name: '11-Jun-26', sales: 500 },
-    { name: '13-Jun-26', sales: 9000 },
-    { name: '16-Jun-26', sales: 7000 },
-    { name: '17-Jun-26', sales: 200 }
-  ];
 
-  const dummyData12Months = [
-    { name: 'Jan', sales: 15000 },
-    { name: 'Feb', sales: 22000 },
-    { name: 'Mar', sales: 18000 },
-    { name: 'Apr', sales: 25000 },
-    { name: 'May', sales: 32000 },
-    { name: 'Jun', sales: 28000 },
-    { name: 'Jul', sales: 34000 },
-    { name: 'Aug', sales: 41000 },
-    { name: 'Sep', sales: 38000 },
-    { name: 'Oct', sales: 45000 },
-    { name: 'Nov', sales: 52000 },
-    { name: 'Dec', sales: 61000 }
-  ];
-
-  // For 12 months, we would normally aggregate this data as well.
-  // We'll map the provided chartData for 30days and if timeframe is 12months we will use a fallback or an aggregated version.
-  const displayData = timeframe === '30days' ? (chartData || []) : dummyData12Months;
+  const displayData = timeframe === '30days' ? (chartData || []) : (chartData12Months || []);
 
   return (
     <div className="bg-white rounded shadow-sm border border-gray-200 overflow-hidden h-full flex flex-col">

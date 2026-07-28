@@ -11,16 +11,14 @@ export function PublicBillPage() {
   useEffect(() => {
     const fetchBill = async () => {
       try {
-        const baseUrl = apiClient.defaults.baseURL || 'http://localhost:5000/api/v1';
-        const res = await fetch(`${baseUrl}/public/bill/${invoiceNo}`);
-        const data = await res.json();
-        if (data.success) {
-          setInvoice(data.data);
+        const res = await apiClient.get(`/public/bill/${invoiceNo}`);
+        if (res.data.success) {
+          setInvoice(res.data.data);
         } else {
-          setError(data.message || 'Bill not found');
+          setError(res.data.message || 'Bill not found');
         }
       } catch (err) {
-        setError(err.message || 'Failed to load bill');
+        setError(err.response?.data?.message || err.message || 'Failed to load bill');
       } finally {
         setLoading(false);
       }

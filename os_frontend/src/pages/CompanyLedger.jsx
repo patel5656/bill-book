@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import apiClient from '../api/apiClient';
 import { X, Printer, Calendar, Paperclip, PlusSquare, Filter, FileDown, Search, ChevronDown, ChevronUp, Edit2, Trash2 } from 'lucide-react';
 import { cn } from '../utils';
@@ -8,6 +8,7 @@ import { useSettings } from '../context/SettingsContext';
 export function CompanyLedger() {
   const { settings } = useSettings();
   const navigate = useNavigate();
+  const location = useLocation();
   const fileInputRef = useRef(null);
   const [entries, setEntries] = useState([]);
   const [showFilter, setShowFilter] = useState(true);
@@ -79,6 +80,11 @@ export function CompanyLedger() {
   
   useEffect(() => {
     fetchCompanies();
+    if (location.state?.company) {
+      handleSelectCompany(location.state.company);
+      // Optional: clear state so refresh doesn't keep it
+      window.history.replaceState({}, document.title);
+    }
     const handleClickOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setIsDropdownOpen(false);

@@ -180,7 +180,7 @@ export function Dashboard() {
 
         <div className="w-full">
           {/* Main Chart Area */}
-          <ChartSection chartData={metrics.chartData} />
+          <ChartSection chartData={metrics.chartData} chartData12Months={metrics.chartData12Months} />
         </div>
 
         <AlertCards alerts={metrics.alerts} isPrivacyOn={isPrivacyOn} />

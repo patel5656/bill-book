@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { X, FileDown, FileUp, Loader2 } from 'lucide-react';
-import axios from 'axios';
+import apiClient from '../api/apiClient';
 
 export function ImportDataModal({ isOpen, onClose }) {
   const [importFrom, setImportFrom] = useState('General Import');
@@ -67,11 +67,9 @@ export function ImportDataModal({ isOpen, onClose }) {
       formData.append('selectedTypes', JSON.stringify(selectedTypes));
 
       try {
-        const token = localStorage.getItem('token'); // assuming token is in localStorage
-        const response = await axios.post('/api/v1/import/general', formData, {
+        const response = await apiClient.post('/import/general', formData, {
           headers: {
             'Content-Type': 'multipart/form-data',
-            'Authorization': `Bearer ${token}`
           }
         });
 

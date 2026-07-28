@@ -11,6 +11,7 @@ import { ItemMasterModal } from '../components/ItemMasterModal';
 import { PartyMasterModal } from '../components/PartyMasterModal';
 import { ProductSelectDropdown } from '../components/ProductSelectDropdown';
 import { CustomerSelectDropdown } from '../components/CustomerSelectDropdown';
+import { PaymentStatusModal } from '../components/PaymentStatusModal';
 import { useSettings } from '../context/SettingsContext';
 import apiClient from '../api/apiClient';
 import { createTransaction } from '../api/inventory';
@@ -75,8 +76,9 @@ export function SalesInvoice() {
   const [isWholesale, setIsWholesale] = useState(false);
 
   const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
-  const [holdSuccessMsg, setHoldSuccessMsg] = useState("");
+  const [holdSuccessMsgs, setHoldSuccessMsgs] = useState([]);
   const [isConvertMenuOpen, setIsConvertMenuOpen] = useState(false);
+  const [isPaymentStatusModalOpen, setIsPaymentStatusModalOpen] = useState(false);
   const dateInputRef = useRef(null);
 
   const formatDisplayDate = (dateString) => {
@@ -293,7 +295,9 @@ export function SalesInvoice() {
         pUnit: product.baseUnit || product.purchaseUnit || '',
         secOpeningQty: 1,
         sUnit: product.salesUnit || '',
-        brandName: ""
+        brandName: "",
+        color: product.colour || product.colorVariant || "",
+        size: product.size || ""
       };
       setRows(newRows);
     }
@@ -471,11 +475,17 @@ export function SalesInvoice() {
     return sum;
   }, 0);
 
-  const handleSave = async () => {
+  const handleSave = () => {
     if (paymentMode !== 'Cash' && !selectedCustomerId && !customerInput.trim()) return alert('Please select or enter a customer.');
     
     const validRows = calculatedRows.filter(r => r.productId && r.qty > 0);
     if (validRows.length === 0) return alert('Please add at least one valid product.');
+
+    setIsPaymentStatusModalOpen(true);
+  };
+
+  const handleFinalSave = async (paymentDetails) => {
+    const validRows = calculatedRows.filter(r => r.productId && r.qty > 0);
 
     const payload = {
       invoiceNo: `INV-${Date.now()}`,
@@ -521,7 +531,8 @@ export function SalesInvoice() {
         cgst: Number(r.cgst) || 0,
         sgst: Number(r.sgst) || 0,
         igst: Number(r.igst) || 0
-      }))
+      })),
+      paymentDetails: paymentDetails || []
     };
 
     try {
@@ -609,7 +620,7 @@ export function SalesInvoice() {
 
       await createTransaction(type, payload);
       const custName = customers.find(c => c.id === parseInt(selectedCustomerId))?.name || customerInput.split('-')[0].trim();
-      setHoldSuccessMsg(`Hold: ${custName}`);
+      setHoldSuccessMsgs(prev => [...prev, `Hold: ${custName || 'Customer'}`]);
       
       // Reset form to start a new invoice
       setRows([createEmptyRow()]);
@@ -708,18 +719,31 @@ export function SalesInvoice() {
         <div className="p-3 border-b border-gray-200 grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <label className="text-[13px] font-bold text-gray-800">Customer Name {paymentMode === 'Cash' && <span className="text-gray-500 font-normal">(Optional)</span>}</label>
-                {holdSuccessMsg && (
-                  <div className="flex items-center gap-1 bg-green-50 text-green-700 px-2 py-0.5 rounded-[3px] border border-green-200">
-                    <span className="text-[12px] font-bold">{holdSuccessMsg}</span>
-                    <button onClick={(e) => { e.preventDefault(); setHoldSuccessMsg(""); }} className="hover:text-green-900 transition-colors cursor-pointer">
-                      <X className="w-3.5 h-3.5" strokeWidth={3} />
-                    </button>
-                  </div>
-                )}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {holdSuccessMsgs.map((msg, idx) => (
+                    <div key={idx} className="flex items-center gap-1 bg-green-50 text-green-700 px-2 py-0.5 rounded-[3px] border border-green-200">
+                      <span className="text-[12px] font-bold">{msg}</span>
+                      <button onClick={(e) => { e.preventDefault(); setHoldSuccessMsgs(prev => prev.filter((_, i) => i !== idx)); }} className="hover:text-green-900 transition-colors cursor-pointer">
+                        <X className="w-3.5 h-3.5" strokeWidth={3} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
-              <span className="text-[13px] font-bold text-[#dc3545] invisible md:visible absolute md:static left-1/2 -translate-x-1/2 top-4">Due Amount : {customerStats ? formatAmount(customerStats.dueAmount) : formatAmount(0)}</span>
+              <span 
+                className="text-[13px] font-bold text-[#dc3545] invisible md:visible absolute md:static left-1/2 -translate-x-1/2 top-4 cursor-pointer hover:underline"
+                onClick={() => {
+                  const customer = customers.find(c => String(c.id) === String(selectedCustomerId));
+                  if (customer) {
+                    navigate('/admin/party-ledger/customer_payment', { state: { customer } });
+                  }
+                }}
+                title="Click to view Customer Ledger"
+              >
+                Due Amount : {customerStats ? formatAmount(customerStats.dueAmount) : formatAmount(0)}
+              </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex-1 flex items-center h-[32px]">
@@ -1382,6 +1406,18 @@ export function SalesInvoice() {
         onClose={() => setIsImportModalOpen(false)} 
       />
       
+      <PaymentStatusModal 
+        isOpen={isPaymentStatusModalOpen}
+        onClose={() => setIsPaymentStatusModalOpen(false)}
+        dueAmount={finalCalculatedAmount}
+        isSales={true}
+        salesPersons={customers}
+        onSaveSuccess={(paymentDetails) => {
+          setIsPaymentStatusModalOpen(false);
+          handleFinalSave(paymentDetails);
+        }}
+      />
+      
       <ItemMasterModal 
         isOpen={isProductModalOpen} 
         onClose={() => { setIsProductModalOpen(false); setEditingProduct(null); }}
@@ -1546,6 +1582,34 @@ export function SalesInvoice() {
         </div>
       )}
 
+      <ItemMasterModal 
+        isOpen={isProductModalOpen}
+        onClose={() => { setIsProductModalOpen(false); setEditingProduct(null); }}
+        editData={editingProduct}
+        onSave={async (newItem) => {
+          try {
+            const payload = {
+              ...newItem,
+              sku: newItem.sku || `SKU${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`,
+              price: parseFloat(newItem.price) || 0,
+              mrp: parseFloat(newItem.mrp) || 0,
+              stock: parseInt(newItem.qty) || 0,
+            };
+            if (editingProduct?.id) {
+              await apiClient.put(`/products/${editingProduct.id}`, payload);
+            } else {
+              await apiClient.post('/products', payload);
+            }
+            setIsProductModalOpen(false);
+            setEditingProduct(null);
+            fetchData();
+          } catch (err) {
+            console.error('Failed to save product:', err);
+            alert(err.response?.data?.message || 'Failed to save product');
+          }
+        }}
+        products={products}
+      />
     </div>
   );
 }

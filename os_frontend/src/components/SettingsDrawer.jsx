@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link2, ChevronUp, Edit, Trash2 } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import axios from 'axios';
+import apiClient from '../api/apiClient';
 import { cn } from '../utils';
 import { useSettings } from '../context/SettingsContext';
 import { ConfigureVariantsModal } from './ConfigureVariantsModal';
@@ -22,10 +22,7 @@ export function SettingsDrawer({ isOpen, onClose }) {
 
   const fetchCurrencies = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await axios.get('http://localhost:5000/api/v1/currencies', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const response = await apiClient.get('/currencies');
       if (response.data.success) {
         setCurrencies(response.data.data);
       }

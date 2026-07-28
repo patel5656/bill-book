@@ -16,6 +16,7 @@ import {
   Grip,
   PauseCircle,
   Plus,
+  Trash2,
   Filter,
   Settings,
   SlidersHorizontal
@@ -36,7 +37,7 @@ const YoutubeIcon = ({ className }) => (
 );
 
 export function PurchaseOrder() {
-  const { settings } = useSettings();
+  const { settings, formatAmount } = useSettings();
   const navigate = useNavigate();
   const location = useLocation();
   
@@ -49,6 +50,24 @@ export function PurchaseOrder() {
   const [paymentMode, setPaymentMode] = useState('Credit');
   const [showConvertDropdown, setShowConvertDropdown] = useState(false);
   const [dateFilter, setDateFilter] = useState('Today');
+  const [customerStats, setCustomerStats] = useState(null);
+
+  useEffect(() => {
+    if (selectedCustomerId) {
+      apiClient.get(`/customers/${selectedCustomerId}/stats`)
+        .then(res => {
+          if (res.data.success) {
+            setCustomerStats(res.data.data);
+          }
+        })
+        .catch(err => {
+          console.error('Failed to fetch stats', err);
+          setCustomerStats(null);
+        });
+    } else {
+      setCustomerStats(null);
+    }
+  }, [selectedCustomerId]);
 
   const [isSupplierModalOpen, setIsSupplierModalOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState(null);
@@ -148,32 +167,39 @@ export function PurchaseOrder() {
 
   const handleSave = async () => {
     if (!selectedCustomerId) return alert('Please select a supplier/customer.');
-    if (!selectedProductId) return alert('Please select a product.');
-    if (getCalculatedQty() <= 0) return alert('Please enter valid quantity.');
+    
+    const validItems = rows
+      .filter(r => r.productId && calculateRowAmount(r).calcQty > 0)
+      .map(r => {
+        const rowCalc = calculateRowAmount(r);
+        return {
+          productId: parseInt(r.productId),
+          quantity: rowCalc.calcQty,
+          freeQty: Number(r.freeQty) || 0,
+          price: Number(r.price) || 0,
+          discount1: Number(rowCalc.d1Amt) || 0,
+          discount2: Number(rowCalc.d2Amt) || 0,
+          amount: Number(rowCalc.finalAmount) || 0,
+          mrp: Number(r.mrp) || 0,
+          batchNo: r.batchNo || '',
+          mfgDate: r.mfgDate || '',
+          expDate: r.expDate || '',
+          imei: r.imei || '',
+        };
+      });
+
+    if (validItems.length === 0) return alert('Please select a product and enter valid quantity.');
 
     const payload = {
       customerId: selectedCustomerId,
       date: invoiceDate,
       paymentMode,
       remark: 'Purchase Order',
-      subTotal: baseAmount,
-      totalDiscount: totalDiscAmount,
+      subTotal: grandBaseAmount,
+      totalDiscount: grandTotalDiscAmount,
       freightCharges: 0,
-      totalAmount: finalAmount,
-      items: [{
-        productId: parseInt(selectedProductId),
-        quantity: getCalculatedQty(),
-        freeQty: Number(freeQty) || 0,
-        price: Number(price) || 0,
-        discount1: Number(d1Amt) || 0,
-        discount2: Number(d2Amt) || 0,
-        amount: Number(finalAmount) || 0,
-        mrp: Number(mrp) || 0,
-        batchNo: batchNo || '',
-        mfgDate: mfgDate || '',
-        expDate: expDate || '',
-        imei: imei || '',
-      }]
+      totalAmount: grandFinalAmount,
+      items: validItems
     };
 
     try {
@@ -190,26 +216,27 @@ export function PurchaseOrder() {
   const handleHoldInvoice = async (note) => {
     if (!selectedCustomerId) return alert('Please select a supplier/customer before holding.');
 
-    // Build items array - only include if product is selected and getCalculatedQty() > 0
-    const items = [];
-    if (selectedProductId && getCalculatedQty() > 0) {
-      items.push({
-        productId: parseInt(selectedProductId),
-        quantity: getCalculatedQty(),
-        freeQty: Number(freeQty) || 0,
-        price: Number(price) || 0,
-        discount1: Number(d1Amt) || 0,
-        discount2: Number(d2Amt) || 0,
-        amount: Number(finalAmount) || 0,
-        mrp: Number(mrp) || 0,
-        batchNo: batchNo || '',
-        mfgDate: mfgDate || '',
-        expDate: expDate || '',
-        imei: imei || '',
+    const validItems = rows
+      .filter(r => r.productId && calculateRowAmount(r).calcQty > 0)
+      .map(r => {
+        const rowCalc = calculateRowAmount(r);
+        return {
+          productId: parseInt(r.productId),
+          quantity: rowCalc.calcQty,
+          freeQty: Number(r.freeQty) || 0,
+          price: Number(r.price) || 0,
+          discount1: Number(rowCalc.d1Amt) || 0,
+          discount2: Number(rowCalc.d2Amt) || 0,
+          amount: Number(rowCalc.finalAmount) || 0,
+          mrp: Number(r.mrp) || 0,
+          batchNo: r.batchNo || '',
+          mfgDate: r.mfgDate || '',
+          expDate: r.expDate || '',
+          imei: r.imei || '',
+        };
       });
-    }
 
-    if (items.length === 0) return alert('Please add at least one product before holding.');
+    if (validItems.length === 0) return alert('Please add at least one product before holding.');
 
     const payload = {
       customerId: selectedCustomerId,
@@ -217,11 +244,11 @@ export function PurchaseOrder() {
       paymentMode,
       remark: note || 'Purchase Order',
       status: 'HOLD',
-      subTotal: baseAmount,
-      totalDiscount: totalDiscAmount,
+      subTotal: grandBaseAmount,
+      totalDiscount: grandTotalDiscAmount,
       freightCharges: 0,
-      totalAmount: finalAmount,
-      items,
+      totalAmount: grandFinalAmount,
+      items: validItems,
     };
 
     try {
@@ -231,26 +258,7 @@ export function PurchaseOrder() {
       
       // Reset form
       setSelectedCustomerId('');
-      setSelectedProductId('');
-      setQty(1);
-      setFreeQty(0);
-      setMrp(0);
-      setPrice(0);
-      setUnit('Units');
-      setDisc1(0);
-      setDisc2(0);
-      setProductCode('');
-      setBrandName('');
-      setBatchNo('');
-      setMfgDate('');
-      setExpDate('');
-      setPrimaryOpeningQty('');
-      setSecOpeningQty('');
-      setHsn('');
-      setGstRate('');
-      setPurchasePrice('');
-      setImei('');
-
+      setRows([createEmptyRow()]);
     } catch (error) {
       console.error(error);
       const errMsg = error?.response?.data?.error || error?.response?.data?.message || 'Failed to hold Purchase Order.';
@@ -294,50 +302,76 @@ export function PurchaseOrder() {
   const [purchasePrice, setPurchasePrice] = useState('');
   const [imei, setImei] = useState('');
 
-  const handleProductSelect = (productId) => {
-    setSelectedProductId(productId);
+
+
+  const createEmptyRow = () => ({
+    productId: "",
+    productCode: "",
+    brandName: "",
+    batchNo: "",
+    primaryOpeningQty: "",
+    pUnit: "",
+    secOpeningQty: "",
+    sUnit: "",
+    hsn: "",
+    gstRate: "",
+    freeQty: 0,
+    mrp: 0,
+    purchasePrice: "",
+    price: 0,
+    disc1: 0,
+    disc1Type: '%',
+    disc2: 0,
+    disc2Type: '%',
+    imei: "",
+    qty: 1
+  });
+
+  const [rows, setRows] = useState([createEmptyRow()]);
+
+  const handleProductSelect = (index, productId) => {
+    const newRows = [...rows];
     if (!productId) {
-      setMrp(0);
-      setPrice(0);
-      setQty(1);
-      setDisc1(0);
-      setUnit('Units');
-      
-      setProductCode('');
-      setBatchNo('');
-      setMfgDate('');
-      setExpDate('');
-      setPrimaryOpeningQty('');
-      setPUnit('');
-      setSecOpeningQty('');
-      setSUnit('');
-      setHsn('');
-      setGstRate('');
-      setPurchasePrice('');
-      setDisc2(0);
-      setImei('');
+      newRows[index] = createEmptyRow();
+      setRows(newRows);
       return;
     }
     const product = products.find(p => p.id === parseInt(productId));
     if (product) {
-      setMrp(product.mrp || 0);
-      setPrice(product.purchasePrice || product.price || 0);
-      setUnit(product.baseUnit || 'Units');
-      setQty(1);
-      setDisc1(0);
-      
-      setProductCode(product.code || '');
-      setBatchNo(product.batchNo || '');
-      setExpDate('');
-      setPrimaryOpeningQty(1);
-      setPUnit(product.baseUnit || product.purchaseUnit || '');
-      setSecOpeningQty(1);
-      setSUnit(product.salesUnit || '');
-      setHsn(product.hsnCode || '');
-      setGstRate(product.tax || 0);
-      setPurchasePrice(product.purchasePrice || 0);
-      setDisc2(0);
-      setImei('');
+      newRows[index] = {
+        ...newRows[index],
+        productId: product.id,
+        productCode: product.code || '',
+        brandName: product.brand || '',
+        mrp: product.mrp || 0,
+        price: product.purchasePrice || product.price || 0,
+        purchasePrice: product.purchasePrice || 0,
+        pUnit: product.baseUnit || product.purchaseUnit || '',
+        sUnit: product.salesUnit || '',
+        hsn: product.hsnCode || '',
+        gstRate: product.tax || 0,
+        batchNo: product.batchNo || '',
+        primaryOpeningQty: 1,
+        secOpeningQty: 1,
+        qty: 1
+      };
+      setRows(newRows);
+    }
+  };
+
+  const updateRow = (index, field, value) => {
+    const newRows = [...rows];
+    newRows[index][field] = value;
+    setRows(newRows);
+  };
+
+  const addRow = () => setRows([...rows, createEmptyRow()]);
+  
+  const removeRow = (index) => {
+    if (rows.length === 1) {
+      setRows([createEmptyRow()]);
+    } else {
+      setRows(rows.filter((_, i) => i !== index));
     }
   };
 
@@ -351,46 +385,46 @@ export function PurchaseOrder() {
     return d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '-');
   };
 
-  // Interactive Live Calculation State
-  const [qty, setQty] = useState(1);
-  const [freeQty, setFreeQty] = useState(0);
-  const [mrp, setMrp] = useState(0);
-  const [price, setPrice] = useState(0);
-  const [unit, setUnit] = useState('Units');
-  
-  const [disc1, setDisc1] = useState(0);
-  const [disc1Type, setDisc1Type] = useState('%');
-  
-  const [disc2, setDisc2] = useState(0);
-  const [disc2Type, setDisc2Type] = useState('%');
+  // Calculation Logic per Row & Totals
+  const calculateRowAmount = (row) => {
+    const product = products.find(p => p.id === parseInt(row.productId));
+    const rate = product?.conversionRate || 1;
+    const priQty = settings?.primaryOpeningQty ? (Number(row.primaryOpeningQty) || 0) : 0;
+    const secQty = settings?.secOpeningQty ? (Number(row.secOpeningQty) || 0) : 0;
+    
+    let calcQty = Number(row.qty) || 0;
+    const isPriEmpty = row.primaryOpeningQty === undefined || row.primaryOpeningQty === "";
+    const isSecEmpty = row.secOpeningQty === undefined || row.secOpeningQty === "";
 
-  // Calculation Logic
-  const calculatedQty = getCalculatedQty();
-  const baseAmount = calculatedQty * (price || 0);
-  
-  // Disc 1 Applied on Base Amount
-  let d1Amt = 0;
-  if (disc1Type === '%') {
-    d1Amt = baseAmount * ((disc1 || 0) / 100);
-  } else {
-    d1Amt = (disc1 || 0);
-  }
-  const amountAfterD1 = Math.max(0, baseAmount - d1Amt);
+    if ((settings?.primaryOpeningQty && !isPriEmpty) || (settings?.secOpeningQty && !isSecEmpty)) {
+      if (product?.baseUnit && product?.salesUnit && rate > 1) {
+        calcQty = priQty * rate + secQty;
+      } else {
+        calcQty = settings?.primaryOpeningQty ? priQty : secQty;
+      }
+    }
 
-  // Disc 2 Applied on Remaining Amount
-  let d2Amt = 0;
-  if (disc2Type === '%') {
-    d2Amt = amountAfterD1 * ((disc2 || 0) / 100);
-  } else {
-    d2Amt = (disc2 || 0);
-  }
-  
-  const finalAmount = Math.max(0, amountAfterD1 - d2Amt);
-  const totalDiscAmount = d1Amt + d2Amt;
-  const totalQty = (qty || 0) + (freeQty || 0);
+    const baseAmount = calcQty * (row.price || 0);
+    let d1Amt = row.disc1Type === '%' ? baseAmount * ((row.disc1 || 0) / 100) : (row.disc1 || 0);
+    const amountAfterD1 = Math.max(0, baseAmount - d1Amt);
+    let d2Amt = row.disc2Type === '%' ? amountAfterD1 * ((row.disc2 || 0) / 100) : (row.disc2 || 0);
+    const finalAmount = Math.max(0, amountAfterD1 - d2Amt);
 
-  // For summary display percentage roughly
-  const effectiveDiscPercent = baseAmount > 0 ? ((totalDiscAmount / baseAmount) * 100).toFixed(2) : 0;
+    return {
+      calcQty,
+      baseAmount,
+      d1Amt,
+      d2Amt,
+      finalAmount,
+      totalDiscAmount: d1Amt + d2Amt,
+      totalQty: (Number(row.qty) || 0) + (Number(row.freeQty) || 0)
+    };
+  };
+
+  const grandFinalAmount = rows.reduce((sum, r) => sum + calculateRowAmount(r).finalAmount, 0);
+  const grandBaseAmount = rows.reduce((sum, r) => sum + calculateRowAmount(r).baseAmount, 0);
+  const grandTotalDiscAmount = rows.reduce((sum, r) => sum + calculateRowAmount(r).totalDiscAmount, 0);
+  const grandTotalQty = rows.reduce((sum, r) => sum + calculateRowAmount(r).totalQty, 0);
 
   const allColumnIds = [
     'sno', 'productCode', 'brand', 'product', 'batch',
@@ -476,7 +510,24 @@ export function PurchaseOrder() {
                   </div>
                 ))}
               </div>
-              <span className="text-[13px] font-bold text-[#dc3545] invisible md:visible absolute md:static left-1/2 -translate-x-1/2 top-4">Due Amount : 0</span>
+              {customerStats ? (
+                <span 
+                  className="text-[13px] font-bold text-[#dc3545] invisible md:visible absolute md:static left-1/2 -translate-x-1/2 top-4 cursor-pointer hover:underline"
+                  onClick={() => {
+                    const company = customers.find(c => c.id === parseInt(selectedCustomerId));
+                    if (company) {
+                      navigate('/admin/party-ledger/company_payment', { state: { company } });
+                    }
+                  }}
+                  title="Click to view Company Ledger"
+                >
+                  Due Amount :{formatAmount(customerStats.dueAmount)}
+                </span>
+              ) : (
+                <span className="text-[13px] font-bold text-[#dc3545] invisible md:visible absolute md:static left-1/2 -translate-x-1/2 top-4">
+                  Due Amount : 0
+                </span>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex-1 flex items-center h-[32px]">
@@ -602,196 +653,192 @@ export function PurchaseOrder() {
               <div className="py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">ACTION</div>
             </div>
 
-            {/* Input Row */}
-            <div style={{ gridTemplateColumns }} className="grid bg-white border-b border-gray-200">
-              <div className="border-r border-gray-200 flex items-center justify-center p-1 bg-gray-600 text-white font-bold text-[12px]">
-                1
-              </div>
-              
-              {settings.showProductCode && (
-                <div className="border-r border-gray-200 p-1 flex">
-                  <input type="text" value={productCode} onChange={(e) => setProductCode(e.target.value)} placeholder="Code" className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none" />
-                </div>
-              )}
-              
-              {settings.showCompany && (
-                <div className="border-r border-gray-200 p-1 flex relative items-center">
-                  <input 
-                    type="text" 
-                    list="brand-options-po"
-                    value={brandName} 
-                    onChange={(e) => setBrandName(e.target.value)} 
-                    placeholder="Enter Brand Name" 
-                    className="w-full h-full border border-gray-200 rounded-[3px] pl-1 pr-6 text-[12px] outline-none" 
-                  />
-                  <datalist id="brand-options-po">
-                    {Array.from(new Set(products.map(p => p.brand).filter(Boolean))).map((brand, idx) => (
-                      <option key={idx} value={brand} />
-                    ))}
-                  </datalist>
-                  {brandName && (
-                    <button type="button" onClick={() => setBrandName('')} className="absolute right-2 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer" title="Clear Brand">
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              )}
-
-              <div className="border-r border-gray-200 p-1 flex relative min-w-0">
-                <div className="flex-1 min-w-0">
-                  <ProductSelectDropdown 
-                    products={brandName ? products.filter(p => p.brand === brandName) : products}
-                    value={selectedProductId}
-                    onChange={handleProductSelect}
-                    onEdit={(product) => {
-                      setEditingProduct(product);
-                      setIsProductModalOpen(true);
-                    }}
-                    onDelete={handleDeleteProduct}
-                    showPurchasePrice={false}
-                    searchMode={productSearchMode}
-                  />
-                </div>
-              </div>
-
-              {settings.showBatchNo && (
-                <div className="border-r border-gray-200 p-1 flex items-center justify-center relative">
-                  <div className={`flex items-center justify-between w-full h-full border rounded-[3px] px-1 bg-[#b8e2f2] ${activeBatchDropdownOpen ? 'border-[#90c5da]' : 'border-transparent'}`}>
-                    <input 
-                      type="text" 
-                      value={batchNo} 
-                      onChange={(e) => setBatchNo(e.target.value)}
-                      onClick={() => setActiveBatchDropdownOpen(true)}
-                      onBlur={() => setTimeout(() => setActiveBatchDropdownOpen(false), 200)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && activeBatchDropdownOpen && batchNo) {
-                          e.preventDefault();
-                          setActiveBatchDropdownOpen(false);
-                          setTempBatchData({ batchNo: batchNo || '', expDate: expDate || '' });
-                          setIsBatchModalOpen(true);
-                        }
-                      }}
-                      placeholder="Batch No" 
-                      className="w-full h-full bg-transparent text-[12px] outline-none text-gray-800 font-bold" 
-                    />
-                    <ChevronDown size={14} className="text-gray-400 cursor-pointer" onClick={() => setActiveBatchDropdownOpen(!activeBatchDropdownOpen)} />
+            {/* Input Rows */}
+            {rows.map((row, idx) => {
+              const rowCalc = calculateRowAmount(row);
+              return (
+                <div key={idx} style={{ gridTemplateColumns }} className="grid bg-white border-b border-gray-200">
+                  <div className="border-r border-gray-200 flex items-center justify-center p-1 bg-gray-600 text-white font-bold text-[12px]">
+                    {idx + 1}
                   </div>
                   
-                  {activeBatchDropdownOpen && batchNo && (
-                    <div className="absolute top-[calc(100%-4px)] left-1 min-w-[180px] bg-[#b8e2f2] shadow-md z-[60] border-t border-white rounded-b-[3px]">
-                      <div 
-                        className="p-1.5 flex justify-center items-center hover:bg-[#a5d7ea] transition-colors cursor-pointer"
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          setActiveBatchDropdownOpen(false);
-                          setTempBatchData({ batchNo: batchNo || '', expDate: expDate || '' });
-                          setIsBatchModalOpen(true);
+                  {settings.showProductCode && (
+                    <div className="border-r border-gray-200 p-1 flex">
+                      <input 
+                        type="text" 
+                        value={row.productCode || ''} 
+                        onChange={(e) => updateRow(idx, 'productCode', e.target.value)} 
+                        placeholder="Code" 
+                        className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none" 
+                      />
+                    </div>
+                  )}
+                  
+                  {settings.showCompany && (
+                    <div className="border-r border-gray-200 p-1 flex relative items-center">
+                      <input 
+                        type="text" 
+                        list={`brand-options-po-${idx}`}
+                        value={row.brandName || ''} 
+                        onChange={(e) => updateRow(idx, 'brandName', e.target.value)} 
+                        placeholder="Enter Brand Name" 
+                        className="w-full h-full border border-gray-200 rounded-[3px] pl-1 pr-6 text-[12px] outline-none" 
+                      />
+                      <datalist id={`brand-options-po-${idx}`}>
+                        {Array.from(new Set(products.map(p => p.brand).filter(Boolean))).map((brand, bIdx) => (
+                          <option key={bIdx} value={brand} />
+                        ))}
+                      </datalist>
+                      {row.brandName && (
+                        <button type="button" onClick={() => updateRow(idx, 'brandName', '')} className="absolute right-2 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer" title="Clear Brand">
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="border-r border-gray-200 p-1 flex relative min-w-0">
+                    <div className="flex-1 min-w-0">
+                      <ProductSelectDropdown 
+                        products={row.brandName ? products.filter(p => p.brand === row.brandName) : products}
+                        value={row.productId}
+                        onChange={(val) => handleProductSelect(idx, val)}
+                        onEdit={(product) => {
+                          setEditingProduct(product);
+                          setIsProductModalOpen(true);
                         }}
-                      >
-                        <span className="font-bold text-[#007bff] text-[14px]">Add item "{batchNo}"</span>
+                        onDelete={handleDeleteProduct}
+                        showPurchasePrice={false}
+                        searchMode={productSearchMode}
+                      />
+                    </div>
+                  </div>
+
+                  {settings.showBatchNo && (
+                    <div className="border-r border-gray-200 p-1 flex items-center justify-center relative">
+                      <div className={`flex items-center justify-between w-full h-full border rounded-[3px] px-1 bg-[#b8e2f2] ${activeBatchDropdownOpen ? 'border-[#90c5da]' : 'border-transparent'}`}>
+                        <input 
+                          type="text" 
+                          value={row.batchNo || ''} 
+                          onChange={(e) => updateRow(idx, 'batchNo', e.target.value)}
+                          placeholder="Batch No" 
+                          className="w-full h-full bg-transparent text-[12px] outline-none text-gray-800 font-bold" 
+                        />
+                        <ChevronDown size={14} className="text-gray-400 cursor-pointer" />
                       </div>
                     </div>
                   )}
-                </div>
-              )}
 
-              {settings.primaryOpeningQty && (
-                <div className="border-r border-gray-200 p-1">
-                   <input type="number" placeholder="0" value={primaryOpeningQty} onChange={(e) => setPrimaryOpeningQty(e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" />
-                </div>
-              )}
-              {settings.pUnit && (
-                <div className="border-r border-gray-200 p-1 flex items-center justify-center">
-                  <input type="text" value={pUnit} onChange={(e) => setPUnit(e.target.value)} placeholder="Unit" className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center bg-white" />
-                </div>
-              )}
-              {settings.secOpeningQty && (
-                <div className="border-r border-gray-200 p-1">
-                   <input type="number" placeholder="0" value={secOpeningQty} onChange={(e) => setSecOpeningQty(e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" />
-                </div>
-              )}
-              {settings.sUnit && (
-                <div className="border-r border-gray-200 p-1 flex items-center justify-center">
-                  <input type="text" value={sUnit} onChange={(e) => setSUnit(e.target.value)} placeholder="Unit" className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center bg-white" />
-                </div>
-              )}
-              {settings.showHSN && (
-                <div className="border-r border-gray-200 p-1">
-                   <input type="text" placeholder="HSN" value={hsn} onChange={(e) => setHsn(e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center text-teal-700 font-bold" />
-                </div>
-              )}
-              {settings.showGST && (
-                <div className="border-r border-gray-200 p-1">
-                   <input type="number" placeholder="0" value={gstRate} onChange={(e) => setGstRate(e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center text-teal-700 font-bold" />
-                </div>
-              )}
-              {settings.showFreeQty && (
-                <div className="border-r border-gray-200 p-1">
-                   <input type="number" placeholder="0" value={freeQty} onChange={(e) => setFreeQty(e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center text-[#d39e00] font-bold" />
-                </div>
-              )}
+                  {settings.primaryOpeningQty && (
+                    <div className="border-r border-gray-200 p-1">
+                       <input type="number" placeholder="0" value={row.primaryOpeningQty || ''} onChange={(e) => updateRow(idx, 'primaryOpeningQty', e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" />
+                    </div>
+                  )}
+                  {settings.pUnit && (
+                    <div className="border-r border-gray-200 p-1 flex items-center justify-center">
+                      <input type="text" value={row.pUnit || ''} onChange={(e) => updateRow(idx, 'pUnit', e.target.value)} placeholder="Unit" className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center bg-white" />
+                    </div>
+                  )}
+                  {settings.secOpeningQty && (
+                    <div className="border-r border-gray-200 p-1">
+                       <input type="number" placeholder="0" value={row.secOpeningQty || ''} onChange={(e) => updateRow(idx, 'secOpeningQty', e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" />
+                    </div>
+                  )}
+                  {settings.sUnit && (
+                    <div className="border-r border-gray-200 p-1 flex items-center justify-center">
+                      <input type="text" value={row.sUnit || ''} onChange={(e) => updateRow(idx, 'sUnit', e.target.value)} placeholder="Unit" className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center bg-white" />
+                    </div>
+                  )}
+                  {settings.showHSN && (
+                    <div className="border-r border-gray-200 p-1">
+                       <input type="text" placeholder="HSN" value={row.hsn || ''} onChange={(e) => updateRow(idx, 'hsn', e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center text-teal-700 font-bold" />
+                    </div>
+                  )}
+                  {settings.showGST && (
+                    <div className="border-r border-gray-200 p-1">
+                       <input type="number" placeholder="0" value={row.gstRate || ''} onChange={(e) => updateRow(idx, 'gstRate', e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center text-teal-700 font-bold" />
+                    </div>
+                  )}
+                  {settings.showFreeQty && (
+                    <div className="border-r border-gray-200 p-1">
+                       <input type="number" placeholder="0" value={row.freeQty || 0} onChange={(e) => updateRow(idx, 'freeQty', e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center text-[#d39e00] font-bold" />
+                    </div>
+                  )}
 
-              {settings.showMRP && (
-                <div className="border-r border-gray-200 p-1">
-                   <input 
-                     type="number" 
-                     value={mrp}
-                     onChange={(e) => setMrp(Number(e.target.value))}
-                     className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" 
-                   />
-                </div>
-              )}
+                  {settings.showMRP && (
+                    <div className="border-r border-gray-200 p-1">
+                       <input 
+                         type="number" 
+                         value={row.mrp || 0}
+                         onChange={(e) => updateRow(idx, 'mrp', Number(e.target.value))}
+                         className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" 
+                       />
+                    </div>
+                  )}
 
-              {settings.showPurchasePrice && (
-                <div className="border-r border-gray-200 p-1">
-                   <input type="number" placeholder="0" value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" />
-                </div>
-              )}
+                  {settings.showPurchasePrice && (
+                    <div className="border-r border-gray-200 p-1">
+                       <input type="number" placeholder="0" value={row.purchasePrice || ''} onChange={(e) => updateRow(idx, 'purchasePrice', e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" />
+                    </div>
+                  )}
 
-              <div className="border-r border-gray-200 p-1">
-                <input 
-                  type="number" 
-                  value={price}
-                  onChange={(e) => setPrice(Number(e.target.value))}
-                  className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" 
-                />
-              </div>
+                  <div className="border-r border-gray-200 p-1">
+                    <input 
+                      type="number" 
+                      value={row.price || 0}
+                      onChange={(e) => updateRow(idx, 'price', Number(e.target.value))}
+                      className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" 
+                    />
+                  </div>
 
-              {settings.showDiscount && (
-                <div className="border-r border-gray-200 p-1 flex">
-                   <input 
-                     type="number" 
-                     value={disc1}
-                     onChange={(e) => setDisc1(Number(e.target.value))}
-                     className="w-[60%] h-full border border-gray-200 rounded-l-[3px] px-1 text-[13px] outline-none text-center font-bold border-r-0" 
-                   />
-                   <div className="w-[40%] bg-gray-50 border border-gray-200 rounded-r-[3px] flex items-center justify-center text-[12px] text-gray-500 font-bold">%</div>
-                </div>
-              )}
-              {settings.showDiscount2 && (
-                <div className="border-r border-gray-200 p-1 flex">
-                   <input type="number" value={disc2} onChange={(e) => setDisc2(Number(e.target.value))} className="w-[60%] h-full border border-gray-200 rounded-l-[3px] px-1 text-[13px] outline-none text-center font-bold border-r-0" />
-                   <div className="w-[40%] bg-gray-50 border border-gray-200 rounded-r-[3px] flex items-center justify-center text-[12px] text-gray-500 font-bold">%</div>
-                </div>
-              )}
-              {settings.showIMEI && (
-                <div className="border-r border-gray-200 p-1">
-                   <input type="text" placeholder="IMEI / Specs" value={imei} onChange={(e) => setImei(e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center text-purple-700 font-bold" />
-                </div>
-              )}
+                  {settings.showDiscount && (
+                    <div className="border-r border-gray-200 p-1 flex">
+                       <input 
+                         type="number" 
+                         value={row.disc1 || 0}
+                         onChange={(e) => updateRow(idx, 'disc1', Number(e.target.value))}
+                         className="w-[60%] h-full border border-gray-200 rounded-l-[3px] px-1 text-[13px] outline-none text-center font-bold border-r-0" 
+                       />
+                       <div className="w-[40%] bg-gray-50 border border-gray-200 rounded-r-[3px] flex items-center justify-center text-[12px] text-gray-500 font-bold">%</div>
+                    </div>
+                  )}
+                  {settings.showDiscount2 && (
+                    <div className="border-r border-gray-200 p-1 flex">
+                       <input type="number" value={row.disc2 || 0} onChange={(e) => updateRow(idx, 'disc2', Number(e.target.value))} className="w-[60%] h-full border border-gray-200 rounded-l-[3px] px-1 text-[13px] outline-none text-center font-bold border-r-0" />
+                       <div className="w-[40%] bg-gray-50 border border-gray-200 rounded-r-[3px] flex items-center justify-center text-[12px] text-gray-500 font-bold">%</div>
+                    </div>
+                  )}
+                  {settings.showIMEI && (
+                    <div className="border-r border-gray-200 p-1">
+                       <input type="text" placeholder="IMEI / Specs" value={row.imei || ''} onChange={(e) => updateRow(idx, 'imei', e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-center text-purple-700 font-bold" />
+                    </div>
+                  )}
 
-              <div className="border-r border-gray-200 p-1 flex items-center justify-center text-[13px] font-bold text-gray-800 bg-gray-50">
-                {finalAmount.toFixed(2)}
-              </div>
-              
-              <div className="border-r border-gray-200 p-1 flex items-center justify-center gap-2">
-                <button className="bg-[#28a745] hover:bg-[#218838] text-white p-1 rounded-[3px] transition-colors"><Plus className="w-3.5 h-3.5" strokeWidth={3} /></button>
-                <button className="bg-transparent rounded-[3px] p-0.5 text-gray-500 hover:text-gray-700 transition-colors">
-                  <Edit className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+                  <div className="border-r border-gray-200 p-1 flex items-center justify-center text-[13px] font-bold text-gray-800 bg-gray-50">
+                    {rowCalc.finalAmount.toFixed(2)}
+                  </div>
+                  
+                  <div className="border-r border-gray-200 p-1 flex items-center justify-center gap-2">
+                    <button 
+                      type="button"
+                      onClick={addRow}
+                      title="Add Row"
+                      className="w-6 h-6 rounded-[3px] border border-green-600 flex items-center justify-center text-green-600 hover:bg-green-50 transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" strokeWidth={3} />
+                    </button>
+                    <button 
+                      type="button"
+                      onClick={() => removeRow(idx)}
+                      title="Delete Row"
+                      className="w-6 h-6 rounded-[3px] border border-red-500 flex items-center justify-center text-red-500 hover:bg-red-50 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" strokeWidth={2.5} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
             
           </div>
         </div>
@@ -804,11 +851,11 @@ export function PurchaseOrder() {
             <div className="summary-stats grid grid-cols-4 gap-2">
               <div className="border border-gray-200 bg-[#f8f9fa] rounded-[3px] p-2 flex flex-col items-center justify-center text-center">
                 <span className="text-[12px] font-bold text-gray-700">Total Qty (Inc. Free)</span>
-                <span className="text-[14px] font-bold text-[#007bff]">{totalQty}</span>
+                <span className="text-[14px] font-bold text-[#007bff]">{grandTotalQty}</span>
               </div>
               <div className="border border-gray-200 bg-[#f8f9fa] rounded-[3px] p-2 flex flex-col items-center justify-center text-center">
                 <span className="text-[12px] font-bold text-gray-700">Taxable</span>
-                <span className="text-[14px] font-bold text-[#28a745]">{finalAmount.toFixed(2)}</span>
+                <span className="text-[14px] font-bold text-[#28a745]">{grandFinalAmount.toFixed(2)}</span>
               </div>
               <div className="border border-gray-200 bg-[#f8f9fa] rounded-[3px] p-2 flex flex-col items-center justify-center text-center">
                 <span className="text-[12px] font-bold text-gray-700">CGST</span>
@@ -842,7 +889,7 @@ export function PurchaseOrder() {
              <div className="flex items-center justify-between">
                <span className="text-[13px] font-bold text-gray-800">Subtotal:</span>
                <div className="w-[200px] bg-[#e9ecef] min-w-0 border border-gray-300 rounded-[3px] px-3 py-1 text-[13px] text-gray-800 font-bold text-right">
-                 {finalAmount.toFixed(2)}
+                 {grandFinalAmount.toFixed(2)}
                </div>
              </div>
 
@@ -851,11 +898,11 @@ export function PurchaseOrder() {
                <div className="w-[200px] flex gap-2">
                  <div className="flex-1 relative mt-[18px]">
                    <span className="absolute -top-[18px] left-0 text-[11px] font-bold text-gray-800">Dis.%</span>
-                   <input type="text" value={effectiveDiscPercent} className="w-full min-w-0 border border-gray-300 rounded-[3px] px-2 py-1 text-[13px] outline-none bg-white text-right text-blue-700 font-bold" readOnly />
+                   <input type="text" value={grandBaseAmount > 0 ? ((grandTotalDiscAmount / grandBaseAmount) * 100).toFixed(2) : '0.00'} className="w-full min-w-0 border border-gray-300 rounded-[3px] px-2 py-1 text-[13px] outline-none bg-white text-right text-blue-700 font-bold" readOnly />
                  </div>
                  <div className="flex-1 relative mt-[18px]">
                    <span className="absolute -top-[18px] left-0 text-[11px] font-bold text-gray-800">Dis. Amount</span>
-                   <input type="text" value={totalDiscAmount.toFixed(2)} className="w-full min-w-0 border border-gray-300 rounded-[3px] px-2 py-1 text-[13px] outline-none bg-white text-right text-blue-700 font-bold" readOnly />
+                   <input type="text" value={grandTotalDiscAmount.toFixed(2)} className="w-full min-w-0 border border-gray-300 rounded-[3px] px-2 py-1 text-[13px] outline-none bg-white text-right text-blue-700 font-bold" readOnly />
                  </div>
                </div>
              </div>
@@ -877,7 +924,7 @@ export function PurchaseOrder() {
              <div className="flex items-center justify-between mt-1">
                <span className="text-[13px] font-bold text-gray-800">Final Amount:</span>
                <div className="w-[200px] bg-[#e9ecef] min-w-0 border border-gray-300 rounded-[3px] px-3 py-1 text-[14px] text-[#28a745] font-bold text-right shadow-sm border-[#28a745]">
-                 {finalAmount.toFixed(2)}
+                 {grandFinalAmount.toFixed(2)}
                </div>
              </div>
           </div>

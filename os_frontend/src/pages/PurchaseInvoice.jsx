@@ -11,6 +11,7 @@ import { ProductSelectDropdown } from '../components/ProductSelectDropdown';
 import { SupplierSelectDropdown } from '../components/SupplierSelectDropdown';
 import { PartyMasterModal } from '../components/PartyMasterModal';
 import { ImportInvoiceAIModal } from '../components/ImportInvoiceAIModal';
+import { PaymentStatusModal } from '../components/PaymentStatusModal';
 
 // Inline Youtube SVG to avoid lucide-react export issues
 const YoutubeIcon = ({ className }) => (
@@ -85,6 +86,7 @@ export function PurchaseInvoice() {
   const [invoiceNo, setInvoiceNo] = useState("");
   const [customerStats, setCustomerStats] = useState(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isPaymentStatusModalOpen, setIsPaymentStatusModalOpen] = useState(false);
   const [heldCompanies, setHeldCompanies] = useState([]);
 
   useEffect(() => {
@@ -253,7 +255,9 @@ export function PurchaseInvoice() {
         pUnit: product.baseUnit || product.purchaseUnit || '',
         secOpeningQty: 1,
         sUnit: product.salesUnit || '',
-        brandName: ""
+        brandName: "",
+        color: product.colour || product.colorVariant || "",
+        size: product.size || ""
       };
       setRows(newRows);
     }
@@ -440,6 +444,13 @@ export function PurchaseInvoice() {
       alert("Please add at least one valid product.");
       return;
     }
+
+    // Open Payment Status Modal
+    setIsPaymentStatusModalOpen(true);
+  };
+
+  const handleFinalSaveWithPayment = async (paymentRows) => {
+    const validRows = calculatedRows.filter(r => r.productId && r.qty > 0);
 
     const payload = {
       invoiceNo: invoiceNo || `PUR-${Date.now()}`,
@@ -644,7 +655,18 @@ export function PurchaseInvoice() {
                 )}
               </div>
               {customerStats && (
-                <span className="text-[13px] font-bold text-[#dc3545]">Due Amount :{formatAmount(customerStats.dueAmount)}</span>
+                <span 
+                  className="text-[13px] font-bold text-[#dc3545] cursor-pointer hover:underline"
+                  onClick={() => {
+                    const company = suppliers.find(s => s.id === parseInt(selectedSupplierId));
+                    if (company) {
+                      navigate('/admin/party-ledger/company_payment', { state: { company } });
+                    }
+                  }}
+                  title="Click to view Company Ledger"
+                >
+                  Due Amount :{formatAmount(customerStats.dueAmount)}
+                </span>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -1365,6 +1387,43 @@ export function PurchaseInvoice() {
         editData={editingSupplier}
         onSave={handleSaveSupplier}
         defaultType="COMPANY"
+      />
+
+      <ItemMasterModal 
+        isOpen={isProductModalOpen}
+        onClose={() => { setIsProductModalOpen(false); setEditingProduct(null); }}
+        editData={editingProduct}
+        onSave={async (newItem) => {
+          try {
+            const payload = {
+              ...newItem,
+              sku: newItem.sku || `SKU${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`,
+              price: parseFloat(newItem.price) || 0,
+              mrp: parseFloat(newItem.mrp) || 0,
+              stock: parseInt(newItem.qty) || 0,
+            };
+            if (editingProduct?.id) {
+              await apiClient.put(`/products/${editingProduct.id}`, payload);
+            } else {
+              await apiClient.post('/products', payload);
+            }
+            setIsProductModalOpen(false);
+            setEditingProduct(null);
+            fetchData();
+          } catch (err) {
+            console.error('Failed to save product:', err);
+            alert(err.response?.data?.message || 'Failed to save product');
+          }
+        }}
+        products={products}
+      />
+
+      <PaymentStatusModal 
+        isOpen={isPaymentStatusModalOpen}
+        onClose={() => setIsPaymentStatusModalOpen(false)}
+        totalAmount={finalCalculatedAmount}
+        dueAmount={customerStats?.dueAmount || 0}
+        onSaveSuccess={handleFinalSaveWithPayment}
       />
     </div>
   );
