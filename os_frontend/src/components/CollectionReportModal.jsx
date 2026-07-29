@@ -11,6 +11,11 @@ export function CollectionReportModal({ isOpen, onClose }) {
   const navigate = useNavigate();
   const [reportDate, setReportDate] = useState(new Date().toISOString().split('T')[0]);
   const [period, setPeriod] = useState('Today');
+  const [customRangeModalOpen, setCustomRangeModalOpen] = useState(false);
+  const [customStartDate, setCustomStartDate] = useState(new Date().toISOString().split('T')[0]);
+  const [customEndDate, setCustomEndDate] = useState(new Date().toISOString().split('T')[0]);
+  const [tempCustomStart, setTempCustomStart] = useState(new Date().toISOString().split('T')[0]);
+  const [tempCustomEnd, setTempCustomEnd] = useState(new Date().toISOString().split('T')[0]);
   const dateInputRef = useRef(null);
 
   const [data, setData] = useState({
@@ -30,56 +35,69 @@ export function CollectionReportModal({ isOpen, onClose }) {
     return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
   };
 
-  useEffect(() => {
-    if (isOpen) {
-      fetchReport();
+  const handlePeriodChange = (val) => {
+    setPeriod(val);
+    if (val === 'Custom Range') {
+      setCustomRangeModalOpen(true);
     }
-  }, [isOpen, reportDate, period]);
+  };
+
+  const handleCustomRangeSubmit = () => {
+    setCustomStartDate(tempCustomStart);
+    setCustomEndDate(tempCustomEnd);
+    setCustomRangeModalOpen(false);
+  };
 
   const fetchReport = async () => {
     try {
       let startDate = reportDate;
       let endDate = reportDate;
       
-      const selected = new Date(reportDate);
+      const today = new Date();
+      today.setHours(0,0,0,0);
+      const offset = today.getTimezoneOffset() * 60000;
+      const fmt = (d) => new Date(d.getTime() - offset).toISOString().split('T')[0];
       
       switch (period) {
         case 'Today':
-          // startDate and endDate remain reportDate
+          startDate = fmt(today);
+          endDate = fmt(today);
           break;
-        case 'Yesterday':
-          const yesterday = new Date(selected);
-          yesterday.setDate(yesterday.getDate() - 1);
-          startDate = yesterday.toISOString().split('T')[0];
-          endDate = startDate;
+        case 'Yesterday': {
+          const y = new Date(today);
+          y.setDate(y.getDate() - 1);
+          startDate = fmt(y);
+          endDate = fmt(y);
           break;
-        case 'Last 7 Days':
-          const last7 = new Date(selected);
-          last7.setDate(last7.getDate() - 6);
-          startDate = last7.toISOString().split('T')[0];
+        }
+        case 'Last 7 Days': {
+          const s = new Date(today);
+          s.setDate(s.getDate() - 6);
+          startDate = fmt(s);
+          endDate = fmt(today);
           break;
-        case 'Last 30 Days':
-          const last30 = new Date(selected);
-          last30.setDate(last30.getDate() - 29);
-          startDate = last30.toISOString().split('T')[0];
+        }
+        case 'Last 30 Days': {
+          const s = new Date(today);
+          s.setDate(s.getDate() - 29);
+          startDate = fmt(s);
+          endDate = fmt(today);
           break;
-        case 'This Month':
-          const firstDay = new Date(selected.getFullYear(), selected.getMonth(), 1);
-          const lastDay = new Date(selected.getFullYear(), selected.getMonth() + 1, 0);
-          startDate = firstDay.toISOString().split('T')[0];
-          // End date should be today or reportDate if it's in the month, but let's just use the end of the month
-          endDate = lastDay.toISOString().split('T')[0];
+        }
+        case 'This Month': {
+          const s = new Date(today.getFullYear(), today.getMonth(), 1);
+          startDate = fmt(s);
+          endDate = fmt(today);
           break;
+        }
         case 'Custom Range':
-          // Custom range would need two date pickers, but we'll default to reportDate for now
+          startDate = customStartDate;
+          endDate = customEndDate;
           break;
       }
 
       const res = await apiClient.get('/financial/collections', {
-        params: {
-          startDate,
-          endDate
-        }
+        params: { startDate, endDate }
       });
       if (res.data.success) {
         setData(res.data.data);
@@ -88,6 +106,12 @@ export function CollectionReportModal({ isOpen, onClose }) {
       console.error("Failed to fetch collection report", error);
     }
   };
+
+  useEffect(() => {
+    if (isOpen) {
+      fetchReport();
+    }
+  }, [isOpen, period, customStartDate, customEndDate]);
 
   if (!isOpen) return null;
 
@@ -120,7 +144,7 @@ export function CollectionReportModal({ isOpen, onClose }) {
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2">
                 <label className="text-[13px] font-bold text-gray-700">Select Period</label>
-                <select value={period} onChange={e => setPeriod(e.target.value)} className="min-w-0 border border-gray-300 rounded-[4px] px-3 py-1.5 text-[14px] text-gray-700 outline-none w-[150px] shadow-sm bg-white">
+                <select value={period} onChange={e => handlePeriodChange(e.target.value)} className="min-w-0 border border-gray-300 rounded-[4px] px-3 py-1.5 text-[14px] text-gray-700 outline-none w-[150px] shadow-sm bg-white">
                   <option>Today</option>
                   <option>Yesterday</option>
                   <option>Last 7 Days</option>
@@ -129,16 +153,14 @@ export function CollectionReportModal({ isOpen, onClose }) {
                   <option>Custom Range</option>
                 </select>
               </div>
-              <div className="relative flex items-center bg-[#4F46E5] hover:bg-[#4338ca] transition-colors rounded-[4px] shadow-sm overflow-hidden">
-                <div className="px-2 text-white pointer-events-none flex items-center justify-center border-r border-indigo-400">
-                  <Calendar className="w-4 h-4" />
-                </div>
-                <input 
-                  type="date"
-                  value={reportDate}
-                  onChange={(e) => setReportDate(e.target.value)}
-                  className="bg-transparent text-white px-2 py-1.5 text-[13px] font-bold outline-none cursor-pointer [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:cursor-pointer"
-                />
+              <div className="flex flex-wrap items-center gap-1.5 bg-[#4F46E5] hover:bg-[#4338ca] transition-colors text-white px-3 py-1.5 rounded-[4px] text-[13px] font-bold shadow-sm cursor-pointer" onClick={() => setCustomRangeModalOpen(true)}>
+                <Calendar className="w-4 h-4" />
+                {period === 'Custom Range'
+                  ? (customStartDate === customEndDate
+                    ? formatDisplayDate(customStartDate)
+                    : `${formatDisplayDate(customStartDate)} - ${formatDisplayDate(customEndDate)}`)
+                  : formatDisplayDate(reportDate)
+                }
               </div>
             </div>
           </div>
@@ -353,6 +375,45 @@ export function CollectionReportModal({ isOpen, onClose }) {
         </div>
         
       </div>
+
+      {/* Custom Range Date Modal */}
+      {customRangeModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-[4px] shadow-xl w-full max-w-sm overflow-hidden flex flex-col">
+            <div className="bg-[#007bff] px-4 py-3 flex items-center justify-between">
+              <h3 className="text-white font-medium text-[16px]">Select Date Range</h3>
+              <button onClick={() => setCustomRangeModalOpen(false)} className="text-white hover:text-red-200 transition-colors">
+                <X className="w-5 h-5 font-bold" strokeWidth={3} />
+              </button>
+            </div>
+            <div className="p-4 flex gap-4">
+              <div className="flex-1">
+                <label className="block text-[13px] font-bold text-gray-800 mb-1">From Date</label>
+                <input 
+                  type="date"
+                  value={tempCustomStart}
+                  onChange={(e) => setTempCustomStart(e.target.value)}
+                  className="w-full border border-gray-300 rounded-[4px] px-3 py-1.5 text-[14px] text-gray-700 outline-none focus:border-[#007bff]"
+                />
+              </div>
+              <div className="flex-1">
+                <label className="block text-[13px] font-bold text-gray-800 mb-1">To Date</label>
+                <input 
+                  type="date"
+                  value={tempCustomEnd}
+                  onChange={(e) => setTempCustomEnd(e.target.value)}
+                  className="w-full border border-gray-300 rounded-[4px] px-3 py-1.5 text-[14px] text-gray-700 outline-none focus:border-[#007bff]"
+                />
+              </div>
+            </div>
+            <div className="bg-gray-50 border-t border-gray-200 px-4 py-3 flex justify-end">
+              <button onClick={handleCustomRangeSubmit} className="bg-[#28a745] hover:bg-[#218838] text-white px-5 py-1.5 rounded-[4px] text-[14px] font-bold shadow-sm transition-colors">
+                Search
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -77,6 +77,28 @@ export function ItemMaster() {
 
   const handleCreateProduct = async (newItem) => {
     try {
+      // Auto-create the category if it's new and not already in Category Master
+      if (newItem.category && newItem.category.trim() !== '') {
+        try {
+          const catRes = await apiClient.get('/categories');
+          const existingCategories = catRes.data?.data || [];
+          const exists = existingCategories.some(
+            c => c.name.toLowerCase() === newItem.category.trim().toLowerCase()
+          );
+          if (!exists) {
+            await apiClient.post('/categories', {
+              name: newItem.category.trim(),
+              purchaseDiscount: 0,
+              saleDiscount: 0,
+              isActive: true,
+              attributes: []
+            });
+          }
+        } catch (catErr) {
+          console.error('Failed to auto-create category:', catErr);
+        }
+      }
+
       const payload = {
         ...newItem,
         sku: newItem.sku || `SKU${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`,

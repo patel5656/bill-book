@@ -276,10 +276,16 @@ export function PurchaseReturn() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-center gap-2">
-                          <button className="text-[#007bff] hover:text-[#0056b3] bg-[#e6f2ff] p-1.5 rounded-sm transition-colors" title="View">
+                          <button 
+                            onClick={() => navigate('/admin/create_invoices/company_purchase_return?id=' + row.id)}
+                            className="text-[#007bff] hover:text-[#0056b3] bg-[#e6f2ff] p-1.5 rounded-sm transition-colors" title="View"
+                          >
                             <Eye className="w-4 h-4" />
                           </button>
-                          <button className="text-gray-600 hover:text-gray-900 bg-gray-100 p-1.5 rounded-sm transition-colors" title="Print">
+                          <button 
+                            onClick={() => window.open('/bill/' + row.invoiceNo, '_blank')}
+                            className="text-gray-600 hover:text-gray-900 bg-gray-100 p-1.5 rounded-sm transition-colors" title="Print"
+                          >
                             <Printer className="w-4 h-4" />
                           </button>
                         </div>

@@ -37,34 +37,10 @@ export function CategoryMaster() {
   }, []);
 
   useEffect(() => {
-    const handleCategoryAdded = async (e) => {
-      try {
-        if (e.detail.isEdit) {
-          const res = await apiClient.put(`/categories/${e.detail.id}`, {
-            name: e.detail.name,
-            purchaseDiscount: e.detail.purchaseDiscount,
-            saleDiscount: e.detail.saleDiscount,
-            isActive: e.detail.isActive,
-            attributes: e.detail.attributes
-          });
-          if (res.data.success) {
-            fetchCategories();
-          }
-        } else {
-          const res = await apiClient.post('/categories', {
-            name: e.detail.name,
-            purchaseDiscount: e.detail.purchaseDiscount,
-            saleDiscount: e.detail.saleDiscount,
-            isActive: e.detail.isActive,
-            attributes: e.detail.attributes
-          });
-          if (res.data.success) {
-            fetchCategories();
-          }
-        }
-      } catch (err) {
-        console.error('Error saving category:', err);
-      }
+    const handleCategoryAdded = () => {
+      // CategoryMasterModal now saves directly to API.
+      // Just refresh the list to show updated data.
+      fetchCategories();
     };
     window.addEventListener('categoryAdded', handleCategoryAdded);
     return () => window.removeEventListener('categoryAdded', handleCategoryAdded);

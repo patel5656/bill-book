@@ -217,7 +217,7 @@ export function SupplierSelectDropdown({ suppliers, value, onChange, onEdit, onD
                            </span>
                          )}
                          <span className="text-[#dc3545] font-bold flex items-center gap-0.5">
-                           <DollarSign className="w-3 h-3" /> Due: ₹{Number(dueAmount).toFixed(2)}
+                           Due: ₹{Number(dueAmount).toFixed(2)}
                          </span>
                       </div>
                     </div>

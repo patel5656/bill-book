@@ -97,7 +97,13 @@ export function Purchase() {
     const today = new Date();
     return today.toISOString().split('T')[0];
   };
-  const [collectionDate, setCollectionDate] = useState(getTodayDate());
+  const [collectionPeriod, setCollectionPeriod] = useState("Today");
+  const [collectionStartDate, setCollectionStartDate] = useState(getTodayDate());
+  const [collectionEndDate, setCollectionEndDate] = useState(getTodayDate());
+  const [collectionCustomRangeModalOpen, setCollectionCustomRangeModalOpen] = useState(false);
+  const [tempCollectionStartDate, setTempCollectionStartDate] = useState(getTodayDate());
+  const [tempCollectionEndDate, setTempCollectionEndDate] = useState(getTodayDate());
+
   const [invoices, setInvoices] = useState([]);
   const [selectedInvoices, setSelectedInvoices] = useState([]);
   const [collectionData, setCollectionData] = useState({
@@ -114,13 +120,51 @@ export function Purchase() {
     if (collectionModalOpen) {
       fetchCollectionReport();
     }
-  }, [collectionModalOpen, collectionDate]);
+  }, [collectionModalOpen, collectionStartDate, collectionEndDate]);
+
+  const handlePeriodChange = (period) => {
+    setCollectionPeriod(period);
+    if (period === 'Custom Range') {
+      setCollectionCustomRangeModalOpen(true);
+      return;
+    }
+    
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    let start = new Date(today);
+    let end = new Date(today);
+    
+    if (period === 'Yesterday') {
+      start.setDate(today.getDate() - 1);
+      end.setDate(today.getDate() - 1);
+    } else if (period === 'Last 7 Days') {
+      start.setDate(today.getDate() - 7);
+    } else if (period === 'Last 30 Days') {
+      start.setDate(today.getDate() - 30);
+    } else if (period === 'This Month') {
+      start = new Date(today.getFullYear(), today.getMonth(), 1);
+    }
+    
+    const formatDate = (d) => {
+      const offset = d.getTimezoneOffset() * 60000;
+      return new Date(d.getTime() - offset).toISOString().split('T')[0];
+    };
+    
+    setCollectionStartDate(formatDate(start));
+    setCollectionEndDate(formatDate(end));
+  };
+
+  const handleCustomRangeSubmit = () => {
+    setCollectionStartDate(tempCollectionStartDate);
+    setCollectionEndDate(tempCollectionEndDate);
+    setCollectionCustomRangeModalOpen(false);
+  };
 
   const fetchCollectionReport = async () => {
     try {
       const { default: apiClient } = await import('../api/apiClient');
       const res = await apiClient.get('/financial/collections', {
-        params: { startDate: collectionDate, endDate: collectionDate }
+        params: { startDate: collectionStartDate, endDate: collectionEndDate }
       });
       if (res.data.success) {
         setCollectionData(res.data.data);
@@ -416,7 +460,11 @@ export function Purchase() {
                 <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
                   <div className="flex items-center gap-2">
                     <label className="text-[13px] font-bold text-gray-800">Select Period</label>
-                    <select className="min-w-0 border border-gray-300 rounded-[4px] px-3 py-1 text-[13px] text-gray-700 outline-none w-[120px] shadow-sm">
+                    <select 
+                      value={collectionPeriod}
+                      onChange={(e) => handlePeriodChange(e.target.value)}
+                      className="min-w-0 border border-gray-300 rounded-[4px] px-3 py-1 text-[13px] text-gray-700 outline-none w-[120px] shadow-sm"
+                    >
                       <option>Today</option>
                       <option>Yesterday</option>
                       <option>Last 7 Days</option>
@@ -425,17 +473,12 @@ export function Purchase() {
                       <option>Custom Range</option>
                     </select>
                   </div>
-                  <div className="relative flex items-center">
-                    <input 
-                      type="date"
-                      value={collectionDate}
-                      onChange={(e) => setCollectionDate(e.target.value)}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-                    />
-                    <div className="flex flex-wrap items-center gap-1.5 bg-[#4F46E5] text-white px-3 py-1.5 rounded-[4px] text-[13px] font-bold shadow-sm">
-                      <Calendar className="w-4 h-4" />
-                      {collectionDate ? new Date(collectionDate).toLocaleDateString('en-GB', {day: '2-digit', month: 'short', year: 'numeric'}).replace(/ /g, '-') : 'Select Date'}
-                    </div>
+                  <div className="flex flex-wrap items-center gap-1.5 bg-[#4F46E5] text-white px-3 py-1.5 rounded-[4px] text-[13px] font-bold shadow-sm cursor-pointer" onClick={() => setCollectionCustomRangeModalOpen(true)}>
+                    <Calendar className="w-4 h-4" />
+                    {collectionStartDate === collectionEndDate 
+                      ? (collectionStartDate ? new Date(collectionStartDate).toLocaleDateString('en-GB', {day: '2-digit', month: 'short', year: 'numeric'}).replace(/ /g, '-') : 'Select Date')
+                      : `${new Date(collectionStartDate).toLocaleDateString('en-GB', {day: '2-digit', month: 'short', year: 'numeric'}).replace(/ /g, '-')} - ${new Date(collectionEndDate).toLocaleDateString('en-GB', {day: '2-digit', month: 'short', year: 'numeric'}).replace(/ /g, '-')}`
+                    }
                   </div>
                 </div>
               </div>
@@ -814,6 +857,45 @@ export function Purchase() {
                 }}
                 className="bg-[#28a745] hover:bg-[#218838] text-white px-5 py-1.5 rounded-[3px] text-[14px] font-medium transition-colors shadow-sm"
               >
+                Search
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Custom Range Modal */}
+      {collectionCustomRangeModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-[4px] shadow-xl w-full max-w-sm overflow-hidden flex flex-col">
+            <div className="bg-[#007bff] px-4 py-3 flex items-center justify-between">
+              <h3 className="text-white font-medium text-[16px]">Select Date Range</h3>
+              <button onClick={() => setCollectionCustomRangeModalOpen(false)} className="text-white hover:text-red-200 transition-colors">
+                <X className="w-5 h-5 font-bold" strokeWidth={3} />
+              </button>
+            </div>
+            <div className="p-4 flex gap-4">
+              <div className="flex-1">
+                <label className="block text-[13px] font-bold text-gray-800 mb-1">From Date</label>
+                <input 
+                  type="date"
+                  value={tempCollectionStartDate}
+                  onChange={(e) => setTempCollectionStartDate(e.target.value)}
+                  className="w-full border border-gray-300 rounded-[4px] px-3 py-1.5 text-[14px] text-gray-700 outline-none focus:border-[#007bff]"
+                />
+              </div>
+              <div className="flex-1">
+                <label className="block text-[13px] font-bold text-gray-800 mb-1">To Date</label>
+                <input 
+                  type="date"
+                  value={tempCollectionEndDate}
+                  onChange={(e) => setTempCollectionEndDate(e.target.value)}
+                  className="w-full border border-gray-300 rounded-[4px] px-3 py-1.5 text-[14px] text-gray-700 outline-none focus:border-[#007bff]"
+                />
+              </div>
+            </div>
+            <div className="bg-gray-50 border-t border-gray-200 px-4 py-3 flex justify-end">
+              <button onClick={handleCustomRangeSubmit} className="bg-[#28a745] hover:bg-[#218838] text-white px-5 py-1.5 rounded-[4px] text-[14px] font-bold shadow-sm transition-colors">
                 Search
               </button>
             </div>

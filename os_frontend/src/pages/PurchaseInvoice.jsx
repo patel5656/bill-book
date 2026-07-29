@@ -120,6 +120,38 @@ export function PurchaseInvoice() {
       if (custRes.data.success) setSuppliers(custRes.data.data);
       if (prodRes.data.success) setProducts(prodRes.data.data);
       if (unitRes.data?.success) setUnits(unitRes.data.data.map(u => u.name));
+
+      const params = new URLSearchParams(location.search);
+      const invoiceId = params.get('id');
+      if (invoiceId) {
+        const invRes = await apiClient.get(`/inventory/single/${invoiceId}`);
+        if (invRes.data?.success) {
+          const inv = invRes.data.data;
+          setInvoiceNo(inv.invoiceNo);
+          setInvoiceDate(new Date(inv.date).toISOString().split('T')[0]);
+          if (inv.customerId) setSelectedSupplierId(inv.customerId);
+          setPaymentMode(inv.paymentMode);
+          setRemark(inv.remark || "");
+          
+          if (inv.items && inv.items.length > 0) {
+            const loadedRows = inv.items.map(item => ({
+              ...createEmptyRow(),
+              productId: item.productId,
+              productName: item.product?.name || "",
+              brandName: item.product?.brand || "",
+              batchNo: item.batchNo || "",
+              primaryQty: item.quantity,
+              primaryUnit: item.product?.baseUnit || "Unit",
+              price: item.price,
+              discount1: item.discount1 || "",
+              discount2: item.discount2 || "",
+              taxPercent: item.gstRate || 0,
+              amount: item.amount
+            }));
+            setRows([...loadedRows, createEmptyRow()]); // add one empty row at end
+          }
+        }
+      }
     } catch (error) {
       console.error('Failed to fetch data', error);
     }
@@ -171,6 +203,7 @@ export function PurchaseInvoice() {
   const createEmptyRow = () => ({
     productId: "",
     productCode: "",
+    sku: "",
     unit: "",
     primaryOpeningQty: "",
     secOpeningQty: "",
@@ -246,14 +279,15 @@ export function PurchaseInvoice() {
       newRows[index] = {
         ...newRows[index],
         productId: product.id,
+        sku: product.sku || '',
         mrp: product.mrp || 0,
-        price: product.price || 0,
+        price: product.purchasePrice || product.price || 0,
         taxRate: product.tax || 0,
         hsn: product.hsnCode || '',
         unit: product.purchaseUnit || product.baseUnit || '',
         primaryOpeningQty: 1,
         pUnit: product.baseUnit || product.purchaseUnit || '',
-        secOpeningQty: 1,
+        secOpeningQty: 0,
         sUnit: product.salesUnit || '',
         brandName: "",
         color: product.colour || product.colorVariant || "",
@@ -394,7 +428,7 @@ export function PurchaseInvoice() {
 
   const allColumnIds = [
     'sno', 'productCode', 'brand', 'product', 'batch', 'primaryOpeningQty', 'pUnit', 'secOpeningQty', 'sUnit', 
-    'hsn', 'gst', 'freeQty', 'mrp', 'purchasePrice',
+    'hsn', 'gst', 'freeQty', 'mrp',
     'salePrice', 'wsPrice', 'price', 'disc1', 'disc2', 'imei', 'amount', 'action'
   ];
 
@@ -404,7 +438,7 @@ export function PurchaseInvoice() {
     batch: true, primaryOpeningQty: settings.primaryOpeningQty, pUnit: settings.pUnit, secOpeningQty: settings.secOpeningQty, sUnit: settings.sUnit,
     hsn: settings.showHSN, gst: settings.showGST, freeQty: settings.showFreeQty,
     mrp: settings.showMRP,
-    purchasePrice: settings.showPurchasePrice, salePrice: false,
+    salePrice: false,
     wsPrice: false, price: true,
     disc1: settings.showDiscount, disc2: settings.showDiscount2,
     imei: settings.showIMEI, amount: true, action: true
@@ -414,7 +448,7 @@ export function PurchaseInvoice() {
     sno: '40px', productCode: '90px', brand: '130px', product: 'minmax(200px, 1fr)', batch: '90px', 
     primaryOpeningQty: '100px', pUnit: '70px', secOpeningQty: '100px', sUnit: '70px',
     hsn: '80px', gst: '80px', freeQty: '80px',
-    mrp: '80px', purchasePrice: '90px', salePrice: '90px', wsPrice: '90px',
+    mrp: '80px', salePrice: '90px', wsPrice: '90px',
     price: '100px', disc1: '110px', disc2: '110px', imei: '120px', amount: '100px', action: '80px'
   };
 
@@ -471,6 +505,7 @@ export function PurchaseInvoice() {
       items: validRows.map(r => ({
         productId: parseInt(r.productId),
         productCode: r.productCode,
+        sku: r.sku,
         unit: r.displayUnit || r.unit,
         batchNo: r.batchNo,
         mfgDate: r.mfgDate,
@@ -504,7 +539,18 @@ export function PurchaseInvoice() {
       const res = await apiClient.post(`/inventory/${transactionType}`, payload);
       if (res.data) {
         alert("Purchase Invoice Saved Successfully!");
-        navigate('/dashboard');
+        setIsPaymentStatusModalOpen(false);
+        setRows([createEmptyRow()]);
+        setSelectedSupplierId("");
+        setSupplierInput("");
+        setRemark("");
+        setInvoiceNo("");
+        setManualDiscPercent("");
+        setManualDiscAmount("");
+        setManualFreightAmt("");
+        setManualFreightGst("");
+        setManualTcsPercent("");
+        setManualTcsAmt("");
       }
     } catch (err) {
       alert("Error saving transaction.");
@@ -543,6 +589,7 @@ export function PurchaseInvoice() {
       items: validRows.map(r => ({
         productId: parseInt(r.productId),
         productCode: r.productCode,
+        sku: r.sku,
         unit: r.unit,
         batchNo: r.batchNo,
         mfgDate: r.mfgDate,
@@ -791,7 +838,6 @@ export function PurchaseInvoice() {
               {settings.showGST && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center text-teal-300 hover:bg-gray-700 transition-colors">GST %</div>}
               {settings.showFreeQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold text-[#ffc107] flex items-center justify-center hover:bg-gray-700 transition-colors">FREE</div>}
               {settings.showMRP && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">MRP</div>}
-              {settings.showPurchasePrice && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">PUR. P.</div>}
               <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center leading-tight hover:bg-gray-700 transition-colors">
                 <span className="font-normal text-[10px]">(TAX {isTaxIncluded ? 'INCLUDED' : 'EXCLUDED'})</span>
                 <div 
@@ -859,7 +905,6 @@ export function PurchaseInvoice() {
                   </div>
                 )}
                 <div className="border-r border-gray-200 p-1 flex relative min-w-0">
-
                   <div className="flex-1 min-w-0">
                     <ProductSelectDropdown 
                       products={row.brandName ? products.filter(p => p.brand === row.brandName) : products}
@@ -967,11 +1012,6 @@ export function PurchaseInvoice() {
                 {settings.showMRP && (
                   <div className="border-r border-gray-200 p-1 flex flex-col justify-center bg-gray-50 text-[13px] font-bold text-gray-500">
                     <input type="number" value={row.mrp} onChange={(e) => updateRow(idx, 'mrp', Number(e.target.value))} className="w-full h-full border-none bg-transparent px-1 text-[12px] outline-none text-right font-bold text-gray-600" />
-                  </div>
-                )}
-                {settings.showPurchasePrice && (
-                  <div className="border-r border-gray-200 p-1 flex flex-col justify-center">
-                    <input type="number" value={row.purchasePrice} onChange={(e) => updateRow(idx, 'purchasePrice', Number(e.target.value))} className="w-full h-full border border-gray-200 rounded-[3px] px-1 text-[12px] outline-none text-right" />
                   </div>
                 )}
                 
@@ -1229,7 +1269,7 @@ export function PurchaseInvoice() {
               mrp: parseFloat(newProduct.mrp) || 0,
               stock: parseInt(newProduct.qty) || 0,
             };
-            if (editingProduct) {
+            if (editingProduct && editingProduct.id) {
               await apiClient.put(`/products/${editingProduct.id}`, payload);
             } else {
               await apiClient.post('/products', payload);
@@ -1402,7 +1442,7 @@ export function PurchaseInvoice() {
               mrp: parseFloat(newItem.mrp) || 0,
               stock: parseInt(newItem.qty) || 0,
             };
-            if (editingProduct?.id) {
+            if (editingProduct && editingProduct.id) {
               await apiClient.put(`/products/${editingProduct.id}`, payload);
             } else {
               await apiClient.post('/products', payload);

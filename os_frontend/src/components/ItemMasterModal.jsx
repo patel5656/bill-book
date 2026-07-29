@@ -4,12 +4,15 @@ import {
   Settings, RefreshCw, Printer, Box, AlertTriangle, History, Edit
 } from 'lucide-react';
 import { SelectUnitsModal } from './SelectUnitsModal';
+import { CategoryMasterModal } from './CategoryMasterModal';
 
 export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = [] }) {
   const [name, setName] = useState('');
   const [sku, setSku] = useState('');
   const [category, setCategory] = useState('');
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [categoryModalEditData, setCategoryModalEditData] = useState(null);
   const [brand, setBrand] = useState('');
   const [mrp, setMrp] = useState('');
   const [price, setPrice] = useState('');
@@ -294,6 +297,31 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
       setLocation('');
     }
   }, [warehouse, warehouseList]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleCategoryAdded = async (e) => {
+      const newCat = e.detail;
+      // Refresh categories list from backend so new category appears in dropdown
+      try {
+        const { default: apiClient } = await import('../api/apiClient');
+        const res = await apiClient.get('/categories');
+        if (res.data && res.data.data) {
+          setCategoriesList(res.data.data);
+        }
+      } catch (err) {
+        // Fallback: update locally
+        setCategoriesList(prev => {
+          const idx = prev.findIndex(c => c.name.toLowerCase() === newCat.name.toLowerCase());
+          if (idx !== -1) return prev;
+          return [...prev, { ...newCat, id: newCat.id || Date.now() }];
+        });
+      }
+      setCategory(newCat.name);
+    };
+    window.addEventListener('categoryAdded', handleCategoryAdded);
+    return () => window.removeEventListener('categoryAdded', handleCategoryAdded);
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -582,6 +610,19 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
                       placeholder="Select or enter category"
                       className="w-full border border-gray-300 rounded-[3px] px-3 py-1.5 text-[13px] outline-none focus:border-[#4F46E5] text-gray-800 bg-white"
                       autoComplete="off"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          const exists = categoriesList.find(cat => cat.name.toLowerCase() === category.toLowerCase());
+                          if (!exists && category.trim() !== '') {
+                            setShowCategoryDropdown(false);
+                            setCategoryModalEditData({ name: category.trim() });
+                            setIsCategoryModalOpen(true);
+                          } else {
+                            setShowCategoryDropdown(false);
+                          }
+                        }
+                      }}
                     />
                     {showCategoryDropdown && (
                       <div className="absolute top-full left-0 w-full bg-white border border-gray-300 shadow-lg z-50 rounded-b-[4px] max-h-[200px] overflow-y-auto custom-scrollbar">
@@ -599,9 +640,16 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
                               {cat.name}
                             </div>
                         ))}
-                        {categoriesList.filter(cat => cat.name.toLowerCase().includes(category.toLowerCase())).length === 0 && (
-                          <div className="px-3 py-2 text-[12px] text-gray-500 italic">
-                            Press enter to use "{category}"
+                        {categoriesList.filter(cat => cat.name.toLowerCase().includes(category.toLowerCase())).length === 0 && category.trim() !== '' && (
+                          <div 
+                            className="px-3 py-2 text-[12px] text-[#4F46E5] font-bold cursor-pointer hover:bg-indigo-50"
+                            onMouseDown={() => {
+                              setShowCategoryDropdown(false);
+                              setCategoryModalEditData({ name: category.trim() });
+                              setIsCategoryModalOpen(true);
+                            }}
+                          >
+                            + Create "{category}"
                           </div>
                         )}
                       </div>
@@ -1642,6 +1690,13 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
         )}
 
       </div>
+      {isCategoryModalOpen && (
+        <CategoryMasterModal 
+          isOpen={isCategoryModalOpen}
+          onClose={() => setIsCategoryModalOpen(false)}
+          editData={categoryModalEditData}
+        />
+      )}
     </div>
   );
 }

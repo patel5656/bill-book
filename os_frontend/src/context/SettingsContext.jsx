@@ -26,6 +26,7 @@ export function SettingsProvider({ children }) {
       showCustomerInvoice: false,
       showPurchaseOrder: true,
       showSalesOrder: false,
+      showSKU: false,
       currency: 'INR',
       ...parsed
     };

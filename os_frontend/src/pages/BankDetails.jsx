@@ -263,10 +263,10 @@ export function BankDetails() {
         </div>
 
         {/* Data Table */}
-        <div className="flex-1">
-          <div className="w-full w-full">
+        <div className="flex-1 overflow-x-auto">
+          <div className="min-w-[1100px] w-full">
             {/* Table Header */}
-            <div className="grid grid-cols-[60px_200px_1fr_150px_150px_150px_150px_150px_120px] border-b border-gray-200">
+            <div className="grid grid-cols-[50px_2fr_2fr_1.5fr_1.5fr_2fr_1.5fr_100px_120px] border-b border-gray-200">
               <HeaderCell text="#" />
               <HeaderCell text="Bank Name" />
               <HeaderCell text="Address" />
@@ -281,14 +281,14 @@ export function BankDetails() {
             {/* Rows */}
             {filteredRows.length > 0 ? (
               filteredRows.map((row, index) => (
-                <div key={row.id} className="grid grid-cols-[60px_200px_1fr_150px_150px_150px_150px_150px_120px] border-b border-gray-200 hover:bg-gray-50 transition-colors">
+                <div key={row.id} className="grid grid-cols-[50px_2fr_2fr_1.5fr_1.5fr_2fr_1.5fr_100px_120px] border-b border-gray-200 hover:bg-gray-50 transition-colors">
                   <div className="py-2.5 px-3 text-[13px] text-gray-700 flex items-center">{index + 1}</div>
-                  <div className="py-2.5 px-3 text-[13px] text-gray-700 flex items-center">{row.name}</div>
-                  <div className="py-2.5 px-3 text-[13px] text-gray-700 flex items-center">{row.address || ''}</div>
-                  <div className="py-2.5 px-3 text-[13px] text-gray-700 flex items-center">{row.branch || ''}</div>
-                  <div className="py-2.5 px-3 text-[13px] text-gray-700 flex items-center">{row.ifsc || ''}</div>
-                  <div className="py-2.5 px-3 text-[13px] text-gray-700 flex items-center">{row.accountNo || ''}</div>
-                  <div className="py-2.5 px-3 text-[13px] text-gray-700 flex items-center">{row.type}</div>
+                  <div className="py-2.5 px-3 text-[13px] text-gray-700 flex items-center truncate">{row.name}</div>
+                  <div className="py-2.5 px-3 text-[13px] text-gray-700 flex items-center truncate">{row.address || ''}</div>
+                  <div className="py-2.5 px-3 text-[13px] text-gray-700 flex items-center truncate">{row.branch || ''}</div>
+                  <div className="py-2.5 px-3 text-[13px] text-gray-700 flex items-center truncate">{row.ifsc || ''}</div>
+                  <div className="py-2.5 px-3 text-[13px] text-gray-700 flex items-center truncate">{row.accountNo || ''}</div>
+                  <div className="py-2.5 px-3 text-[13px] text-gray-700 flex items-center truncate">{row.type}</div>
                   <div className="py-2.5 px-3 text-[13px] text-gray-700 flex items-center">{row.balance}</div>
                   <div className="py-2.5 px-3 flex flex-wrap items-center gap-1">
                     <ActionButton type="menu" onClick={() => handleViewClick(row)} />

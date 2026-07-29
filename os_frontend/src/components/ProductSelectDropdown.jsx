@@ -138,7 +138,7 @@ export function ProductSelectDropdown({ products, value, onChange, onEdit, onDel
         <span className="truncate flex-1 text-left">
           {(() => {
             if (!selectedProduct) return <span className="text-gray-400 font-normal">Enter {searchMode}</span>;
-            let skuStr = selectedProduct.sku ? ` - SKU: ${selectedProduct.sku.replace(/-\d{9,}.*$/, '')}` : '';
+            let skuStr = (settings?.showSKU && selectedProduct.sku) ? ` - SKU: ${selectedProduct.sku.replace(/-\d{9,}.*$/, '')}` : '';
             let subItemsList = [];
             if (selectedProduct.subItems) {
               try {

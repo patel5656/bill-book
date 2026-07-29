@@ -25,6 +25,7 @@ import { cn } from '../utils';
 import { ImportInvoiceAIModal } from '../components/ImportInvoiceAIModal';
 import { ProductSelectDropdown } from '../components/ProductSelectDropdown';
 import { ItemMasterModal } from '../components/ItemMasterModal';
+import { PaymentStatusModal } from '../components/PaymentStatusModal';
 import { SupplierSelectDropdown } from '../components/SupplierSelectDropdown';
 import { PartyMasterModal } from '../components/PartyMasterModal';
 import { useSettings } from '../context/SettingsContext';
@@ -51,6 +52,11 @@ export function PurchaseOrder() {
   const [showConvertDropdown, setShowConvertDropdown] = useState(false);
   const [dateFilter, setDateFilter] = useState('Today');
   const [customerStats, setCustomerStats] = useState(null);
+  const [manualDiscPercent, setManualDiscPercent] = useState('');
+  const [manualDiscAmount, setManualDiscAmount] = useState('');
+  const [manualFreightAmt, setManualFreightAmt] = useState('');
+  const [manualFreightGst, setManualFreightGst] = useState('');
+  const [showSummaryDiscDropdown, setShowSummaryDiscDropdown] = useState(false);
 
   useEffect(() => {
     if (selectedCustomerId) {
@@ -76,8 +82,44 @@ export function PurchaseOrder() {
   const [editingProduct, setEditingProduct] = useState(null);
 
   useEffect(() => {
-    fetchCustomers();
-    fetchProducts();
+    const init = async () => {
+      await Promise.all([fetchCustomers(), fetchProducts()]);
+      const params = new URLSearchParams(location.search);
+      const invoiceId = params.get('id');
+      if (invoiceId) {
+        try {
+          const invRes = await apiClient.get(`/inventory/single/${invoiceId}`);
+          if (invRes.data?.success) {
+            const inv = invRes.data.data;
+            setSearchInvoiceNo(inv.invoiceNo);
+            setInvoiceDate(new Date(inv.date).toISOString().split('T')[0]);
+            if (inv.customerId) setSelectedCustomerId(inv.customerId);
+            setPaymentMode(inv.paymentMode);
+            
+            if (inv.items && inv.items.length > 0) {
+              const loadedRows = inv.items.map(item => ({
+                ...createEmptyRow(),
+                productId: item.productId,
+                productName: item.product?.name || "",
+                brandName: item.product?.brand || "",
+                batchNo: item.batchNo || "",
+                primaryQty: item.quantity,
+                primaryUnit: item.product?.baseUnit || "Unit",
+                price: item.price,
+                discount1: item.discount1 || "",
+                discount2: item.discount2 || "",
+                taxPercent: item.gstRate || 0,
+                amount: item.amount
+              }));
+              setRows([...loadedRows, createEmptyRow()]);
+            }
+          }
+        } catch (error) {
+          console.error("Failed to load invoice", error);
+        }
+      }
+    };
+    init();
   }, []);
 
   const fetchProducts = async () => {
@@ -165,9 +207,20 @@ export function PurchaseOrder() {
     }
   }
 
+
+
   const handleSave = async () => {
-    if (!selectedCustomerId) return alert('Please select a supplier/customer.');
-    
+    if (!selectedCustomerId) return alert('Please select a supplier/customer before saving.');
+
+    const validItems = rows
+      .filter(r => r.productId && calculateRowAmount(r).calcQty > 0);
+
+    if (validItems.length === 0) return alert('Please select a product and enter valid quantity.');
+
+    setIsPaymentStatusModalOpen(true);
+  };
+
+  const handleFinalSaveWithPayment = async (paymentRows) => {
     const validItems = rows
       .filter(r => r.productId && calculateRowAmount(r).calcQty > 0)
       .map(r => {
@@ -188,18 +241,17 @@ export function PurchaseOrder() {
         };
       });
 
-    if (validItems.length === 0) return alert('Please select a product and enter valid quantity.');
-
     const payload = {
       customerId: selectedCustomerId,
       date: invoiceDate,
       paymentMode,
       remark: 'Purchase Order',
       subTotal: grandBaseAmount,
-      totalDiscount: grandTotalDiscAmount,
-      freightCharges: 0,
+      totalDiscount: appliedDiscAmount,
+      freightCharges: totalFreight,
       totalAmount: grandFinalAmount,
-      items: validItems
+      items: validItems,
+      paymentDetails: paymentRows || []
     };
 
     try {
@@ -245,8 +297,8 @@ export function PurchaseOrder() {
       remark: note || 'Purchase Order',
       status: 'HOLD',
       subTotal: grandBaseAmount,
-      totalDiscount: grandTotalDiscAmount,
-      freightCharges: 0,
+      totalDiscount: appliedDiscAmount,
+      freightCharges: totalFreight,
       totalAmount: grandFinalAmount,
       items: validItems,
     };
@@ -259,6 +311,10 @@ export function PurchaseOrder() {
       // Reset form
       setSelectedCustomerId('');
       setRows([createEmptyRow()]);
+      setManualDiscPercent('');
+      setManualDiscAmount('');
+      setManualFreightAmt('');
+      setManualFreightGst('');
     } catch (error) {
       console.error(error);
       const errMsg = error?.response?.data?.error || error?.response?.data?.message || 'Failed to hold Purchase Order.';
@@ -266,7 +322,9 @@ export function PurchaseOrder() {
     }
   };
 
+  const [searchInvoiceNo, setSearchInvoiceNo] = useState("");
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isPaymentStatusModalOpen, setIsPaymentStatusModalOpen] = useState(false);
   const [holdSuccessMsgs, setHoldSuccessMsgs] = useState([]);
 
   const [productSearchMode, setProductSearchMode] = useState('Product Name');
@@ -283,7 +341,8 @@ export function PurchaseOrder() {
   const [mfgDate, setMfgDate] = useState('');
   const [expDate, setExpDate] = useState('');
   const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
-  const [activeBatchDropdownOpen, setActiveBatchDropdownOpen] = useState(false);
+  const [activeBatchRow, setActiveBatchRow] = useState(null);
+  const [activeBatchDropdownRow, setActiveBatchDropdownRow] = useState(null);
   const [tempBatchData, setTempBatchData] = useState({ batchNo: '', expDate: '', mfgDate: '' });
   
   // Batch Settings
@@ -342,7 +401,7 @@ export function PurchaseOrder() {
         ...newRows[index],
         productId: product.id,
         productCode: product.code || '',
-        brandName: product.brand || '',
+        brandName: newRows[index].brandName,
         mrp: product.mrp || 0,
         price: product.purchasePrice || product.price || 0,
         purchasePrice: product.purchasePrice || 0,
@@ -352,7 +411,7 @@ export function PurchaseOrder() {
         gstRate: product.tax || 0,
         batchNo: product.batchNo || '',
         primaryOpeningQty: 1,
-        secOpeningQty: 1,
+        secOpeningQty: 0,
         qty: 1
       };
       setRows(newRows);
@@ -421,10 +480,14 @@ export function PurchaseOrder() {
     };
   };
 
-  const grandFinalAmount = rows.reduce((sum, r) => sum + calculateRowAmount(r).finalAmount, 0);
   const grandBaseAmount = rows.reduce((sum, r) => sum + calculateRowAmount(r).baseAmount, 0);
   const grandTotalDiscAmount = rows.reduce((sum, r) => sum + calculateRowAmount(r).totalDiscAmount, 0);
   const grandTotalQty = rows.reduce((sum, r) => sum + calculateRowAmount(r).totalQty, 0);
+
+  const appliedDiscAmount = manualDiscAmount !== "" ? Number(manualDiscAmount) : grandTotalDiscAmount;
+  const totalFreight = (parseFloat(manualFreightAmt) || 0) + (parseFloat(manualFreightAmt) || 0) * (parseFloat(manualFreightGst) || 0) / 100;
+  
+  const grandFinalAmount = Math.max(0, grandBaseAmount - appliedDiscAmount) + totalFreight;
 
   const allColumnIds = [
     'sno', 'productCode', 'brand', 'product', 'batch',
@@ -438,7 +501,7 @@ export function PurchaseOrder() {
     primaryOpeningQty: settings.primaryOpeningQty, pUnit: settings.pUnit, secOpeningQty: settings.secOpeningQty, sUnit: settings.sUnit,
     hsn: settings.showHSN, gst: settings.showGST, freeQty: settings.showFreeQty,
     mrp: settings.showMRP,
-    purchasePrice: settings.showPurchasePrice, price: true,
+    purchasePrice: false, price: true,
     disc1: settings.showDiscount, disc2: settings.showDiscount2,
     imei: settings.showIMEI, amount: true, action: true
   };
@@ -568,11 +631,21 @@ export function PurchaseOrder() {
                <div className="flex-1 flex items-center">
                  <input 
                    type="text" 
-                   disabled
-                   placeholder="(AUTO GENRATED)"
-                   className="w-full min-w-0 border border-gray-300 border-r-0 rounded-l-[3px] px-3 py-1 text-[13px] bg-white text-gray-400"
+                   value={searchInvoiceNo}
+                   onChange={(e) => setSearchInvoiceNo(e.target.value)}
+                   placeholder=""
+                   className="w-full min-w-0 border border-gray-300 border-r-0 rounded-l-[3px] px-3 py-1 text-[13px] bg-white text-gray-800 font-bold"
                  />
-                 <button className="bg-[#4F46E5] text-white px-3 py-1 border border-[#4F46E5] rounded-r-[3px]">
+                 <button 
+                   onClick={() => {
+                     if (searchInvoiceNo.trim()) {
+                       alert(`Search functionality for Invoice No: ${searchInvoiceNo} will be implemented here.`);
+                     } else {
+                       alert("Please enter an Invoice No to search.");
+                     }
+                   }}
+                   className="bg-[#4F46E5] text-white px-3 py-1 border border-[#4F46E5] rounded-r-[3px] hover:bg-[#4338ca] transition-colors"
+                 >
                    <Search className="w-4 h-4" />
                  </button>
                </div>
@@ -636,7 +709,7 @@ export function PurchaseOrder() {
               {settings.showGST && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center text-teal-300 hover:bg-gray-700 transition-colors">GST %</div>}
               {settings.showFreeQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold text-[#ffc107] flex items-center justify-center hover:bg-gray-700 transition-colors">FREE</div>}
               {settings.showMRP && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">MRP</div>}
-              {settings.showPurchasePrice && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">PUR. P.</div>}
+
               <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col justify-center leading-tight hover:bg-gray-700 transition-colors">
                 <span className="font-normal text-[10px]">(TAX EXCLUDED)</span>
                 <div className="flex items-center justify-center gap-1 mt-0.5">
@@ -708,7 +781,7 @@ export function PurchaseOrder() {
                           setIsProductModalOpen(true);
                         }}
                         onDelete={handleDeleteProduct}
-                        showPurchasePrice={false}
+                        showPurchasePrice={settings.showPurchasePrice}
                         searchMode={productSearchMode}
                       />
                     </div>
@@ -716,16 +789,45 @@ export function PurchaseOrder() {
 
                   {settings.showBatchNo && (
                     <div className="border-r border-gray-200 p-1 flex items-center justify-center relative">
-                      <div className={`flex items-center justify-between w-full h-full border rounded-[3px] px-1 bg-[#b8e2f2] ${activeBatchDropdownOpen ? 'border-[#90c5da]' : 'border-transparent'}`}>
+                      <div className={`flex items-center justify-between w-full h-full border rounded-[3px] px-1 bg-[#b8e2f2] ${activeBatchDropdownRow === idx ? 'border-[#90c5da]' : 'border-transparent'}`}>
                         <input 
                           type="text" 
                           value={row.batchNo || ''} 
                           onChange={(e) => updateRow(idx, 'batchNo', e.target.value)}
+                          onClick={() => setActiveBatchDropdownRow(idx)}
+                          onBlur={() => setTimeout(() => setActiveBatchDropdownRow(null), 200)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && row.batchNo) {
+                              e.preventDefault();
+                              setActiveBatchDropdownRow(null);
+                              setActiveBatchRow(idx);
+                              setTempBatchData({ batchNo: row.batchNo || '', expDate: row.expDate || '', mfgDate: row.mfgDate || '' });
+                              setIsBatchModalOpen(true);
+                            }
+                          }}
                           placeholder="Batch No" 
                           className="w-full h-full bg-transparent text-[12px] outline-none text-gray-800 font-bold" 
                         />
-                        <ChevronDown size={14} className="text-gray-400 cursor-pointer" />
+                        <ChevronDown size={14} className="text-gray-400 cursor-pointer" onClick={() => setActiveBatchDropdownRow(idx === activeBatchDropdownRow ? null : idx)} />
                       </div>
+                      
+                      {activeBatchDropdownRow === idx && row.batchNo && (
+                        <div className="absolute top-[calc(100%-4px)] left-1 min-w-[180px] bg-[#b8e2f2] shadow-md z-[60] border-t border-white rounded-b-[3px]">
+                          <div 
+                            className="p-1.5 flex justify-center items-center hover:bg-[#a5d7ea] transition-colors cursor-pointer"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setActiveBatchDropdownRow(null);
+                              setActiveBatchRow(idx);
+                              setTempBatchData({ batchNo: row.batchNo || '', expDate: row.expDate || '', mfgDate: row.mfgDate || '' });
+                              setIsBatchModalOpen(true);
+                            }}
+                          >
+                            <span className="font-bold text-[#007bff] text-[14px]">Add item "{row.batchNo}"</span>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -776,11 +878,7 @@ export function PurchaseOrder() {
                     </div>
                   )}
 
-                  {settings.showPurchasePrice && (
-                    <div className="border-r border-gray-200 p-1">
-                       <input type="number" placeholder="0" value={row.purchasePrice || ''} onChange={(e) => updateRow(idx, 'purchasePrice', e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" />
-                    </div>
-                  )}
+
 
                   <div className="border-r border-gray-200 p-1">
                     <input 
@@ -898,11 +996,53 @@ export function PurchaseOrder() {
                <div className="w-[200px] flex gap-2">
                  <div className="flex-1 relative mt-[18px]">
                    <span className="absolute -top-[18px] left-0 text-[11px] font-bold text-gray-800">Dis.%</span>
-                   <input type="text" value={grandBaseAmount > 0 ? ((grandTotalDiscAmount / grandBaseAmount) * 100).toFixed(2) : '0.00'} className="w-full min-w-0 border border-gray-300 rounded-[3px] px-2 py-1 text-[13px] outline-none bg-white text-right text-blue-700 font-bold" readOnly />
+                   <div className="relative">
+                     <input 
+                       type="text" 
+                       value={manualDiscPercent} 
+                       onChange={(e) => {
+                         setManualDiscPercent(e.target.value);
+                         if (e.target.value) {
+                           setManualDiscAmount((grandBaseAmount * Number(e.target.value) / 100).toFixed(2));
+                         } else {
+                           setManualDiscAmount('');
+                         }
+                       }}
+                       onFocus={() => setShowSummaryDiscDropdown(true)}
+                       onBlur={() => setTimeout(() => setShowSummaryDiscDropdown(false), 200)}
+                       className="w-full border border-gray-300 rounded-[3px] py-1 pl-2 pr-6 text-[13px] text-right text-blue-700 font-bold outline-none bg-white" 
+                     />
+                     <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-blue-600 text-[10px]">
+                       ▼
+                     </div>
+                   </div>
+                   {showSummaryDiscDropdown && (
+                      <div className="absolute top-full left-0 w-full bg-white border border-gray-300 shadow-lg z-50 rounded-b-[3px] mt-[1px]">
+                        {[5, 12, 18, 28].map(val => (
+                          <div 
+                            key={val} 
+                            className="px-2 py-1.5 hover:bg-blue-50 cursor-pointer text-center text-[13px] text-gray-800 font-bold border-b border-gray-100 last:border-0"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setManualDiscPercent(val);
+                              setManualDiscAmount((grandBaseAmount * Number(val) / 100).toFixed(2));
+                              setShowSummaryDiscDropdown(false);
+                            }}
+                          >
+                            {val}
+                          </div>
+                        ))}
+                      </div>
+                   )}
                  </div>
                  <div className="flex-1 relative mt-[18px]">
                    <span className="absolute -top-[18px] left-0 text-[11px] font-bold text-gray-800">Dis. Amount</span>
-                   <input type="text" value={grandTotalDiscAmount.toFixed(2)} className="w-full min-w-0 border border-gray-300 rounded-[3px] px-2 py-1 text-[13px] outline-none bg-white text-right text-blue-700 font-bold" readOnly />
+                   <input 
+                     type="number" 
+                     value={manualDiscAmount !== "" ? manualDiscAmount : grandTotalDiscAmount.toFixed(2)} 
+                     onChange={(e) => setManualDiscAmount(e.target.value)}
+                     className="w-full min-w-0 border border-gray-300 rounded-[3px] px-2 py-1 text-[13px] outline-none bg-white text-right text-blue-700 font-bold" 
+                   />
                  </div>
                </div>
              </div>
@@ -912,11 +1052,21 @@ export function PurchaseOrder() {
                <div className="w-[200px] flex gap-2">
                  <div className="flex-1 relative mt-[18px]">
                    <span className="absolute -top-[18px] left-0 text-[11px] font-bold text-gray-800">Amount</span>
-                   <input type="text" value="0" className="w-full min-w-0 border border-gray-300 rounded-[3px] px-2 py-1 text-[13px] outline-none bg-white text-right" readOnly />
+                   <input 
+                     type="number" 
+                     value={manualFreightAmt} 
+                     onChange={(e) => setManualFreightAmt(e.target.value)}
+                     className="w-full min-w-0 border border-gray-300 rounded-[3px] px-2 py-1 text-[13px] outline-none bg-white text-right" 
+                   />
                  </div>
                  <div className="flex-1 relative mt-[18px]">
                    <span className="absolute -top-[18px] left-0 text-[11px] font-bold text-gray-800">Gst %</span>
-                   <input type="text" value="0" className="w-full min-w-0 border border-gray-300 rounded-[3px] px-2 py-1 text-[13px] outline-none bg-white text-right" readOnly />
+                   <input 
+                     type="number" 
+                     value={manualFreightGst} 
+                     onChange={(e) => setManualFreightGst(e.target.value)}
+                     className="w-full min-w-0 border border-gray-300 rounded-[3px] px-2 py-1 text-[13px] outline-none bg-white text-right" 
+                   />
                  </div>
                </div>
              </div>
@@ -1096,9 +1246,13 @@ export function PurchaseOrder() {
                         return;
                       }
                       
-                      setBatchNo(tempBatchData.batchNo);
-                      setMfgDate(tempBatchData.mfgDate);
-                      setExpDate(tempBatchData.expDate);
+                      const newRows = [...rows];
+                      if (activeBatchRow !== null && activeBatchRow >= 0) {
+                        newRows[activeBatchRow].batchNo = tempBatchData.batchNo;
+                        newRows[activeBatchRow].mfgDate = tempBatchData.mfgDate;
+                        newRows[activeBatchRow].expDate = tempBatchData.expDate;
+                        setRows(newRows);
+                      }
                       setIsBatchModalOpen(false);
                     }}
                     className="border border-gray-800 text-gray-800 hover:bg-gray-100 px-4 py-1.5 rounded-[3px] text-[13px] font-medium transition-colors"
@@ -1156,6 +1310,12 @@ export function PurchaseOrder() {
             alert('Failed to save product');
           }
         }}
+      />
+      <PaymentStatusModal 
+        isOpen={isPaymentStatusModalOpen}
+        onClose={() => setIsPaymentStatusModalOpen(false)}
+        finalAmount={grandFinalAmount}
+        onSaveSuccess={handleFinalSaveWithPayment}
       />
     </>
   );

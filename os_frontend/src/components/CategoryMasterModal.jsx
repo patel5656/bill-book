@@ -37,20 +37,48 @@ export function CategoryMasterModal({ isOpen, onClose, editData }) {
     }
   }, [isOpen, editData]);
 
-  const handleSubmit = () => {
-    if (categoryName.trim() !== '') {
-      window.dispatchEvent(new CustomEvent('categoryAdded', { 
-        detail: { 
-          id: editData ? editData.id : Date.now(),
-          isEdit: !!editData,
-          name: categoryName, 
-          purchaseDiscount: parseFloat(purchaseDiscount) || 0,
-          saleDiscount: parseFloat(saleDiscount) || 0,
-          isActive,
-          attributes
-        } 
+  const handleSubmit = async () => {
+    if (categoryName.trim() === '') return;
+
+    const isRealEdit = !!(editData && editData.id);
+    const payload = {
+      name: categoryName,
+      purchaseDiscount: parseFloat(purchaseDiscount) || 0,
+      saleDiscount: parseFloat(saleDiscount) || 0,
+      isActive,
+      attributes
+    };
+
+    try {
+      const { default: apiClient } = await import('../api/apiClient');
+      let savedCategory;
+      if (isRealEdit) {
+        const res = await apiClient.put(`/categories/${editData.id}`, payload);
+        savedCategory = res.data?.data || { ...payload, id: editData.id };
+      } else {
+        const res = await apiClient.post('/categories', payload);
+        savedCategory = res.data?.data || { ...payload, id: Date.now() };
+      }
+
+      // Dispatch event so other components (dropdowns, lists) update their state
+      window.dispatchEvent(new CustomEvent('categoryAdded', {
+        detail: {
+          ...savedCategory,
+          isEdit: isRealEdit
+        }
+      }));
+    } catch (err) {
+      console.error('Error saving category:', err);
+      // Even on error, dispatch event with local data as fallback
+      window.dispatchEvent(new CustomEvent('categoryAdded', {
+        detail: {
+          id: isRealEdit ? editData.id : Date.now(),
+          isEdit: isRealEdit,
+          ...payload
+        }
       }));
     }
+
     onClose();
   };
 

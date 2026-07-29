@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import apiClient from '../api/apiClient';
 import { cn } from '../utils';
 import { useSettings } from '../context/SettingsContext';
-import { ConfigureVariantsModal } from './ConfigureVariantsModal';
+
 
 export function SettingsDrawer({ isOpen, onClose }) {
   const location = useLocation();
@@ -58,6 +58,7 @@ export function SettingsDrawer({ isOpen, onClose }) {
                <ToggleSetting label="Show Shipping Party" checked={settings.showShippingParty} onChange={() => toggleSetting('showShippingParty')} />
                <ToggleSetting label="Show Company" checked={settings.showCompany} onChange={() => toggleSetting('showCompany')} />
                <ToggleSetting label="Show Product Code" checked={settings.showProductCode} onChange={() => toggleSetting('showProductCode')} />
+               <ToggleSetting label="Show SKU" checked={settings.showSKU} onChange={() => toggleSetting('showSKU')} />
                <ToggleSetting label="Show Batch No" checked={settings.showBatchNo} onChange={() => toggleSetting('showBatchNo')} />
                <ToggleSetting label="Show GST" checked={settings.showGST} onChange={() => toggleSetting('showGST')} />
                <ToggleSetting label="Show HSN" checked={settings.showHSN} onChange={() => toggleSetting('showHSN')} />
@@ -241,7 +242,7 @@ export function SettingsDrawer({ isOpen, onClose }) {
             </button>
           </div>
         </div>
-        {showVariantsModal && <ConfigureVariantsModal isOpen={showVariantsModal} onClose={() => setShowVariantsModal(false)} />}
+
       </>
     );
   }
@@ -432,7 +433,7 @@ export function SettingsDrawer({ isOpen, onClose }) {
           </div>
 
         </div>
-        {showVariantsModal && <ConfigureVariantsModal isOpen={showVariantsModal} onClose={() => setShowVariantsModal(false)} />}
+
       </>
     );
   }

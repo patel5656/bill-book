@@ -154,6 +154,37 @@ export function SalesInvoice() {
       if (custRes.data.success) setCustomers(custRes.data.data);
       if (prodRes.data.success) setProducts(prodRes.data.data);
       if (unitRes.data?.success) setUnits(unitRes.data.data.map(u => u.name));
+
+      const params = new URLSearchParams(location.search);
+      const invoiceId = params.get('id');
+      if (invoiceId) {
+        const invRes = await apiClient.get(`/inventory/single/${invoiceId}`);
+        if (invRes.data?.success) {
+          const inv = invRes.data.data;
+          setInvoiceDate(new Date(inv.date).toISOString().split('T')[0]);
+          if (inv.customerId) setSelectedCustomerId(inv.customerId);
+          setPaymentMode(inv.paymentMode);
+          setRemark(inv.remark || "");
+          
+          if (inv.items && inv.items.length > 0) {
+            const loadedRows = inv.items.map(item => ({
+              ...createEmptyRow(),
+              productId: item.productId,
+              productName: item.product?.name || "",
+              brandName: item.product?.brand || "",
+              batchNo: item.batchNo || "",
+              primaryQty: item.quantity,
+              primaryUnit: item.product?.baseUnit || "Unit",
+              price: item.price,
+              discount1: item.discount1 || "",
+              discount2: item.discount2 || "",
+              taxPercent: item.gstRate || 0,
+              amount: item.amount
+            }));
+            setRows([...loadedRows, createEmptyRow()]);
+          }
+        }
+      }
     } catch (error) {
       console.error('Failed to fetch data', error);
     }
@@ -293,7 +324,7 @@ export function SalesInvoice() {
         unit: product.salesUnit || product.baseUnit || '',
         primaryOpeningQty: 1,
         pUnit: product.baseUnit || product.purchaseUnit || '',
-        secOpeningQty: 1,
+        secOpeningQty: 0,
         sUnit: product.salesUnit || '',
         brandName: "",
         color: product.colour || product.colorVariant || "",
@@ -557,10 +588,17 @@ export function SalesInvoice() {
 
       alert('Invoice Saved Successfully!');
       
-      if (isQuotation) navigate('/admin/quotation_summary');
-      else if (isReturn) navigate('/admin/sales_return');
-      else if (isCustomerChallan) navigate('/admin/customer_challan_invoice');
-      else navigate('/admin/customer_sale');
+      setIsPaymentStatusModalOpen(false);
+      setRows([createEmptyRow()]);
+      setSelectedCustomerId("");
+      setCustomerInput("");
+      setRemark("");
+      setManualDiscPercent("");
+      setManualDiscAmount("");
+      setManualFreightAmt("");
+      setManualFreightGst("");
+      setManualTcsPercent("");
+      setManualTcsAmt("");
       
     } catch (error) {
       console.error(error);
@@ -1431,7 +1469,7 @@ export function SalesInvoice() {
               mrp: parseFloat(newProduct.mrp) || 0,
               stock: parseInt(newProduct.qty) || 0,
             };
-            if (editingProduct) {
+            if (editingProduct && editingProduct.id) {
               await apiClient.put(`/products/${editingProduct.id}`, payload);
             } else {
               await apiClient.post('/products', payload);
@@ -1595,7 +1633,7 @@ export function SalesInvoice() {
               mrp: parseFloat(newItem.mrp) || 0,
               stock: parseInt(newItem.qty) || 0,
             };
-            if (editingProduct?.id) {
+            if (editingProduct && editingProduct.id) {
               await apiClient.put(`/products/${editingProduct.id}`, payload);
             } else {
               await apiClient.post('/products', payload);

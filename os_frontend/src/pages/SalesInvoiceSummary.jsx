@@ -33,7 +33,19 @@ export function SalesInvoiceSummary() {
   const { formatAmount, currentCurrency } = useSettings();
   const [collectionModalOpen, setCollectionModalOpen] = useState(false);
   const [loadingSheetModalOpen, setLoadingSheetModalOpen] = useState(false);
-  const [reportDate, setReportDate] = useState(new Date().toISOString().split('T')[0]);
+  const getTodayStr = () => new Date().toISOString().split('T')[0];
+  const [collectionPeriod, setCollectionPeriod] = useState('Today');
+  const [collectionStartDate, setCollectionStartDate] = useState(getTodayStr());
+  const [collectionEndDate, setCollectionEndDate] = useState(getTodayStr());
+  const [collectionCustomRangeOpen, setCollectionCustomRangeOpen] = useState(false);
+  const [tempCollStart, setTempCollStart] = useState(getTodayStr());
+  const [tempCollEnd, setTempCollEnd] = useState(getTodayStr());
+  const [collectionData, setCollectionData] = useState({
+    todaySales: 0, cashSales: 0, creditSales: 0,
+    moneyIn: { total: 0, cashSale: 0, creditRecovery: 0, otherIncome: 0 },
+    moneyOut: { total: 0, companyPaid: 0, employeePaid: 0, expensesPaid: 0 },
+    netCollection: 0, accounts: { cash: 0, bank: 0 }
+  });
   const [dateFilter, setDateFilter] = useState("Last 30 Days");
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -41,21 +53,38 @@ export function SalesInvoiceSummary() {
   const [isToggleOn, setIsToggleOn] = useState(false);
   const [salesData, setSalesData] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [collectionData, setCollectionData] = useState({
-    todaySales: 0,
-    cashSales: 0,
-    creditSales: 0,
-    moneyIn: { total: 0, cashSale: 0, creditRecovery: 0, otherIncome: 0 },
-    moneyOut: { total: 0, companyPaid: 0, employeePaid: 0, expensesPaid: 0 },
-    netCollection: 0,
-    accounts: { cash: 0, bank: 0 }
-  });
+
+  const handleCollectionPeriodChange = (period) => {
+    setCollectionPeriod(period);
+    if (period === 'Custom Range') {
+      setCollectionCustomRangeOpen(true);
+      return;
+    }
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const offset = today.getTimezoneOffset() * 60000;
+    const fmt = (d) => new Date(d.getTime() - offset).toISOString().split('T')[0];
+    let start = new Date(today);
+    let end = new Date(today);
+    if (period === 'Yesterday') { start.setDate(today.getDate() - 1); end.setDate(today.getDate() - 1); }
+    else if (period === 'Last 7 Days') { start.setDate(today.getDate() - 6); }
+    else if (period === 'Last 30 Days') { start.setDate(today.getDate() - 29); }
+    else if (period === 'This Month') { start = new Date(today.getFullYear(), today.getMonth(), 1); }
+    setCollectionStartDate(fmt(start));
+    setCollectionEndDate(fmt(end));
+  };
+
+  const handleCollectionCustomSubmit = () => {
+    setCollectionStartDate(tempCollStart);
+    setCollectionEndDate(tempCollEnd);
+    setCollectionCustomRangeOpen(false);
+  };
 
   React.useEffect(() => {
     if (collectionModalOpen) {
       const fetchCollectionData = async () => {
         try {
-          const res = await getCollectionReport(reportDate, reportDate);
+          const res = await getCollectionReport(collectionStartDate, collectionEndDate);
           if (res.data.success) {
             setCollectionData(res.data.data);
           }
@@ -65,7 +94,7 @@ export function SalesInvoiceSummary() {
       };
       fetchCollectionData();
     }
-  }, [collectionModalOpen, reportDate]);
+  }, [collectionModalOpen, collectionStartDate, collectionEndDate]);
 
   React.useEffect(() => {
     const fetchData = async () => {
@@ -112,8 +141,12 @@ export function SalesInvoiceSummary() {
     window.print();
   };
 
-  const handleEdit = () => {
-    navigate('/admin/sales-invoice');
+  const handleEdit = (id) => {
+    const route = location.pathname.includes('customer_sale_order') ? '/admin/sales-order-invoice' : 
+                  location.pathname.includes('customer_challan_invoice') ? '/admin/customer-challan-creation' :
+                  location.pathname.includes('customer_sale') ? '/admin/customer-invoice-creation' :
+                  '/admin/sales-invoice';
+    navigate(`${route}?id=${id}`);
   };
 
   const getFilteredData = () => {
@@ -377,7 +410,7 @@ export function SalesInvoiceSummary() {
                     <Printer className="w-4 h-4" />
                     Print
                   </button>
-                  <button onClick={handleEdit} className="flex items-center justify-center gap-1.5 border border-[#4F46E5] text-[#4F46E5] bg-white hover:bg-cyan-50 px-3 py-1 rounded-[4px] text-[13px] font-medium transition-colors h-[30px]">
+                  <button onClick={() => handleEdit(row.id)} className="flex items-center justify-center gap-1.5 border border-[#4F46E5] text-[#4F46E5] bg-white hover:bg-cyan-50 px-3 py-1 rounded-[4px] text-[13px] font-medium transition-colors h-[30px]">
                     <Edit className="w-4 h-4" />
                     Edit
                   </button>
@@ -426,7 +459,11 @@ export function SalesInvoiceSummary() {
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="flex items-center gap-2">
                     <label className="text-[13px] font-bold text-gray-700">Select Period</label>
-                    <select className="min-w-0 border border-gray-300 rounded-[4px] px-3 py-1.5 text-[14px] text-gray-700 outline-none w-[150px] shadow-sm bg-white">
+                    <select
+                      value={collectionPeriod}
+                      onChange={(e) => handleCollectionPeriodChange(e.target.value)}
+                      className="min-w-0 border border-gray-300 rounded-[4px] px-3 py-1.5 text-[14px] text-gray-700 outline-none w-[150px] shadow-sm bg-white"
+                    >
                       <option>Today</option>
                       <option>Yesterday</option>
                       <option>Last 7 Days</option>
@@ -435,27 +472,17 @@ export function SalesInvoiceSummary() {
                       <option>Custom Range</option>
                     </select>
                   </div>
-                  <div className="relative flex items-center">
-                    <input 
-                      ref={dateInputRef}
-                      type="date"
-                      value={reportDate}
-                      onChange={(e) => setReportDate(e.target.value)}
-                      className="absolute w-0 h-0 opacity-0 -z-10"
-                    />
-                    <button 
-                      onClick={() => {
-                        try {
-                          dateInputRef.current?.showPicker();
-                        } catch (e) {
-                          dateInputRef.current?.focus();
-                        }
-                      }}
-                      className="flex flex-wrap items-center gap-1.5 bg-[#4F46E5] hover:bg-[#4338ca] transition-colors text-white px-3 py-1.5 rounded-[4px] text-[13px] font-bold shadow-sm"
-                    >
-                      <Calendar className="w-4 h-4" />
-                      {formatDisplayDate(reportDate)}
-                    </button>
+                  <div
+                    className="flex flex-wrap items-center gap-1.5 bg-[#4F46E5] hover:bg-[#4338ca] transition-colors text-white px-3 py-1.5 rounded-[4px] text-[13px] font-bold shadow-sm cursor-pointer"
+                    onClick={() => setCollectionCustomRangeOpen(true)}
+                  >
+                    <Calendar className="w-4 h-4" />
+                    {collectionPeriod === 'Custom Range'
+                      ? (collectionStartDate === collectionEndDate
+                        ? formatDisplayDate(collectionStartDate)
+                        : `${formatDisplayDate(collectionStartDate)} - ${formatDisplayDate(collectionEndDate)}`)
+                      : formatDisplayDate(collectionStartDate)
+                    }
                   </div>
                 </div>
               </div>
@@ -728,6 +755,45 @@ export function SalesInvoiceSummary() {
               </div>
             </div>
             
+          </div>
+        </div>
+      )}
+
+      {/* Collection Custom Range Modal */}
+      {collectionCustomRangeOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-[4px] shadow-xl w-full max-w-sm overflow-hidden flex flex-col">
+            <div className="bg-[#007bff] px-4 py-3 flex items-center justify-between">
+              <h3 className="text-white font-medium text-[16px]">Select Date Range</h3>
+              <button onClick={() => setCollectionCustomRangeOpen(false)} className="text-white hover:text-red-200 transition-colors">
+                <X className="w-5 h-5 font-bold" strokeWidth={3} />
+              </button>
+            </div>
+            <div className="p-4 flex gap-4">
+              <div className="flex-1">
+                <label className="block text-[13px] font-bold text-gray-800 mb-1">From Date</label>
+                <input 
+                  type="date"
+                  value={tempCollStart}
+                  onChange={(e) => setTempCollStart(e.target.value)}
+                  className="w-full border border-gray-300 rounded-[4px] px-3 py-1.5 text-[14px] text-gray-700 outline-none focus:border-[#007bff]"
+                />
+              </div>
+              <div className="flex-1">
+                <label className="block text-[13px] font-bold text-gray-800 mb-1">To Date</label>
+                <input 
+                  type="date"
+                  value={tempCollEnd}
+                  onChange={(e) => setTempCollEnd(e.target.value)}
+                  className="w-full border border-gray-300 rounded-[4px] px-3 py-1.5 text-[14px] text-gray-700 outline-none focus:border-[#007bff]"
+                />
+              </div>
+            </div>
+            <div className="bg-gray-50 border-t border-gray-200 px-4 py-3 flex justify-end">
+              <button onClick={handleCollectionCustomSubmit} className="bg-[#28a745] hover:bg-[#218838] text-white px-5 py-1.5 rounded-[4px] text-[14px] font-bold shadow-sm transition-colors">
+                Search
+              </button>
+            </div>
           </div>
         </div>
       )}
