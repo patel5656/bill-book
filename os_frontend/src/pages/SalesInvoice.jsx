@@ -463,7 +463,7 @@ export function SalesInvoice() {
   const finalCalculatedAmount = tempFinalAmount + calculatedTcsAmt;
 
   const allColumnIds = [
-    'sno', 'productCode', 'brand', 'product', 'batch', 'primaryOpeningQty', 'pUnit', 'secOpeningQty', 'sUnit', 
+    'sno', 'productCode', 'brand', 'product', 'batch', 'qty', 'primaryOpeningQty', 'pUnit', 'secOpeningQty', 'sUnit', 
     'hsn', 'gst', 'freeQty', 'mrp', 
     'salePrice', 'wsPrice', 'price', 'disc1', 'disc2', 'imei', 'amount', 'action'
   ];
@@ -471,7 +471,7 @@ export function SalesInvoice() {
   
   const colVisible = {
     sno: true, productCode: settings.showProductCode, brand: settings.showCompany, product: true,
-    batch: settings.showBatchNo, 
+    batch: settings.showBatchNo, qty: settings.manualQty,
 
     primaryOpeningQty: settings.primaryOpeningQty, pUnit: settings.pUnit, secOpeningQty: settings.secOpeningQty, sUnit: settings.sUnit,
     hsn: settings.showHSN, gst: settings.showGST, freeQty: settings.showFreeQty,
@@ -483,7 +483,7 @@ export function SalesInvoice() {
   };
 
   const colWidths = {
-    sno: '40px', productCode: '90px', brand: '130px', product: 'minmax(200px, 1fr)', batch: '90px', 
+    sno: '40px', productCode: '90px', brand: '130px', product: 'minmax(200px, 1fr)', batch: '90px', qty: '80px',
     primaryOpeningQty: '100px', pUnit: '70px', secOpeningQty: '100px', sUnit: '70px',
     hsn: '80px', gst: '80px', freeQty: '80px',
     mrp: '80px', salePrice: '90px', wsPrice: '90px',
@@ -929,6 +929,7 @@ export function SalesInvoice() {
                   BATCH NO
                 </div>
               )}
+              {settings.manualQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">QTY</div>}
 
               {settings.primaryOpeningQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">P.QTY</div>}
               {settings.pUnit && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">P.Unit</div>}
@@ -1065,6 +1066,12 @@ export function SalesInvoice() {
                         </div>
                       </div>
                     )}
+                  </div>
+                )}
+
+                {settings.manualQty && (
+                  <div className="border-r border-gray-200 p-1">
+                     <input type="number" placeholder="0" value={row.qty || ''} onChange={(e) => updateRow(idx, 'qty', e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" />
                   </div>
                 )}
 

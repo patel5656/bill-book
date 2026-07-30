@@ -140,6 +140,36 @@ exports.createInvoice = async (req, res) => {
         }
       });
 
+      // --- New Logic: Auto-deposit Sale into Bank Ledger ---
+      if (invoice.type === 'SALES' && invoice.paymentMode.toLowerCase() !== 'credit' && invoice.totalAmount > 0) {
+        const banks = await tx.bank.findMany({ where: { companyId } });
+        const pModeLower = invoice.paymentMode.toLowerCase();
+        let targetBank;
+        if (pModeLower === 'cash') {
+          targetBank = banks.find(b => (b.type || '').toLowerCase().includes('cash') || (b.name || '').toLowerCase().includes('cash'));
+        } else {
+          targetBank = banks.find(b => (b.name || '').toLowerCase().includes(pModeLower) || pModeLower.includes((b.name || '').toLowerCase()));
+        }
+        if (!targetBank && banks.length > 0) targetBank = banks[0];
+        
+        if (targetBank) {
+          await tx.bankTransaction.create({
+            data: {
+              date: invoice.date,
+              toBankId: targetBank.id,
+              amount: invoice.totalAmount,
+              remark: `${invoice.paymentMode} Sale - ${invoice.invoiceNo}`,
+              companyId
+            }
+          });
+          await tx.bank.update({
+            where: { id: targetBank.id },
+            data: { balance: { increment: invoice.totalAmount } }
+          });
+        }
+      }
+      // -------------------------------------------------------------
+
       await tx.auditLog.create({
         data: {
           actionType: 'CREATE_INVOICE',

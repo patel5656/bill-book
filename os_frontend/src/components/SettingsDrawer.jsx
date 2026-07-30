@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import apiClient from '../api/apiClient';
 import { cn } from '../utils';
 import { useSettings } from '../context/SettingsContext';
-
+import PageSettingModal from './PageSettingModal';
+import { getBarcodeSettings, createBarcodeSetting, deleteBarcodeSetting } from '../api/barcodeSettings';
 
 export function SettingsDrawer({ isOpen, onClose }) {
   const location = useLocation();
@@ -13,12 +14,65 @@ export function SettingsDrawer({ isOpen, onClose }) {
   const { settings, toggleSetting, updateSetting } = useSettings();
   const [currencies, setCurrencies] = useState([]);
   const [showVariantsModal, setShowVariantsModal] = useState(false);
+  const [isLabelDropdownOpen, setIsLabelDropdownOpen] = useState(false);
+  const [selectedLabel, setSelectedLabel] = useState('50mm X 25mm');
+  const [isPageSettingModalOpen, setIsPageSettingModalOpen] = useState(false);
+  const [editingLabel, setEditingLabel] = useState(null);
+
+
+  const [labels, setLabels] = useState([]);
 
   useEffect(() => {
     if (isOpen) {
       fetchCurrencies();
+      fetchBarcodeLabels();
     }
   }, [isOpen]);
+
+  const fetchBarcodeLabels = async () => {
+    try {
+      const response = await getBarcodeSettings();
+      if (response.success) {
+        setLabels(response.data);
+        if (response.data.length > 0 && !selectedLabel) {
+           setSelectedLabel(response.data[0].name);
+        }
+      }
+    } catch (error) {
+      console.error("Error fetching barcode templates:", error);
+    }
+  };
+
+  const handleAddLabel = async (name) => {
+    if (!name || name.trim() === '') return;
+    const currentVal = name.trim();
+    const existing = labels.find(lbl => lbl.name.toLowerCase() === currentVal.toLowerCase());
+    if (!existing) {
+      try {
+        const response = await createBarcodeSetting({ name: currentVal });
+        if (response.success) {
+          setLabels([...labels, response.data]);
+          setSelectedLabel(response.data.name);
+        }
+      } catch (error) {
+        console.error("Error creating label:", error);
+      }
+    }
+  };
+
+  const handleDeleteLabel = async (id, name) => {
+    try {
+      const response = await deleteBarcodeSetting(id);
+      if (response.success) {
+        setLabels(labels.filter(l => l.id !== id));
+        if (selectedLabel === name) {
+          setSelectedLabel('');
+        }
+      }
+    } catch (error) {
+      console.error("Error deleting label:", error);
+    }
+  };
 
   const fetchCurrencies = async () => {
     try {
@@ -494,56 +548,121 @@ export function SettingsDrawer({ isOpen, onClose }) {
       <>
         {/* Backdrop */}
         <div 
-          className="fixed inset-0 bg-black/20 z-[60] transition-opacity" 
+          className="fixed inset-0 bg-transparent z-[60]" 
           onClick={onClose}
         />
         
-        {/* Drawer */}
-        <div className="fixed top-[45px] right-0 h-auto max-h-[calc(100vh-45px)] w-[280px] sm:w-[320px] bg-white shadow-2xl z-[70] flex flex-col animate-in slide-in-from-right duration-300 border-l border-b border-gray-200">
+        {/* Dropdown Menu */}
+        <div className="fixed top-[45px] right-[10px] w-[260px] bg-[#2a2f35] shadow-2xl z-[70] flex flex-col animate-in fade-in duration-200 border border-gray-700/50 rounded-[4px]">
           
-          <div className="flex flex-col">
-            {/* Header */}
-            <div className="bg-[#2a2f35] text-white px-3 py-2 text-[13px] font-bold">
-              Lable Name
-            </div>
+          <div className="p-3">
+            <label className="block text-white text-[13px] font-bold mb-2">Lable Name</label>
             
-            {/* List */}
-            <div className="flex flex-col">
-              {/* Item 1 */}
-              <div className="flex items-center justify-between px-3 py-1.5 bg-[#d1ecf1] border-b border-gray-200">
-                <span className="text-[13px] font-bold text-gray-800">50mm X 25mm</span>
-                <ChevronUp className="w-3.5 h-3.5 text-gray-500" />
-              </div>
-              
-              {/* Item 2 */}
-              <div className="flex items-center justify-between px-3 py-1.5 border-b border-gray-200 hover:bg-gray-50">
-                <span className="text-[13px] font-bold text-gray-800">undefined</span>
-                <div className="flex items-center gap-2">
-                  <Edit className="w-3.5 h-3.5 text-[#4F46E5] cursor-pointer" />
-                  <Trash2 className="w-3.5 h-3.5 text-[#dc3545] cursor-pointer" />
+            <div className="relative">
+              <div className="w-full bg-white rounded-[3px] flex items-center">
+                <input 
+                  type="text"
+                  className="flex-1 bg-transparent px-2 py-1.5 text-gray-800 text-[13px] font-bold outline-none rounded-l-[3px]"
+                  value={selectedLabel}
+                  onChange={(e) => setSelectedLabel(e.target.value)}
+                  onClick={() => setIsLabelDropdownOpen(true)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddLabel(selectedLabel);
+                      setIsLabelDropdownOpen(false);
+                    }
+                  }}
+                />
+                <div 
+                  className="px-2 cursor-pointer h-full flex items-center justify-center"
+                  onClick={() => setIsLabelDropdownOpen(!isLabelDropdownOpen)}
+                >
+                  <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
                 </div>
               </div>
 
-              {/* Item 3 */}
-              <div className="flex items-center justify-between px-3 py-1.5 border-b border-gray-200 hover:bg-gray-50">
-                <span className="text-[13px] font-bold text-gray-800">undefined</span>
-                <div className="flex items-center gap-2">
-                  <Edit className="w-3.5 h-3.5 text-[#4F46E5] cursor-pointer" />
-                  <Trash2 className="w-3.5 h-3.5 text-[#dc3545] cursor-pointer" />
+              {isLabelDropdownOpen && (
+                <div className="absolute top-full left-0 w-full mt-1 bg-white border border-gray-200 rounded-[3px] shadow-lg z-[80] overflow-hidden">
+                  {labels.filter(lbl => lbl.name.toLowerCase().includes((selectedLabel || '').toLowerCase())).map((lbl, idx) => (
+                    <div 
+                      key={lbl.id} 
+                      className={`flex items-center justify-between px-2 py-1.5 cursor-pointer ${idx % 2 === 0 ? 'bg-[#d1ecf1]' : 'bg-white'} hover:bg-gray-100`}
+                      onClick={() => {
+                        setSelectedLabel(lbl.name);
+                        setIsLabelDropdownOpen(false);
+                      }}
+                    >
+                      <span className="text-[13px] font-bold text-gray-800">{lbl.name}</span>
+                      <div className="flex items-center gap-2">
+                        <Edit 
+                          className="w-3.5 h-3.5 text-[#17a2b8] cursor-pointer hover:text-[#138496]" 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingLabel(lbl);
+                            setIsPageSettingModalOpen(true);
+                          }}
+                        />
+                        <Trash2 
+                          className="w-3.5 h-3.5 text-[#dc3545] cursor-pointer hover:text-[#c82333]" 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteLabel(lbl.id, lbl.name);
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                  {!labels.find(lbl => lbl.name.toLowerCase() === (selectedLabel || '').toLowerCase()) && selectedLabel && selectedLabel.trim() !== '' && (
+                    <div 
+                      className={`flex items-center px-2 py-1.5 cursor-pointer hover:bg-gray-100 ${labels.filter(lbl => lbl.name.toLowerCase().includes((selectedLabel || '').toLowerCase())).length % 2 === 0 ? 'bg-[#d1ecf1]' : 'bg-white'}`}
+                      onClick={() => {
+                        handleAddLabel(selectedLabel);
+                        setIsLabelDropdownOpen(false);
+                      }}
+                    >
+                      <span className="text-[14px] font-bold text-[#007bff]">+Add "{selectedLabel.trim()}"</span>
+                    </div>
+                  )}
                 </div>
-              </div>
-
-              {/* Item 4 */}
-              <div className="flex items-center justify-between px-3 py-1.5 hover:bg-gray-50">
-                <span className="text-[13px] font-bold text-gray-800">undefined</span>
-                <div className="flex items-center gap-2">
-                  <Edit className="w-3.5 h-3.5 text-[#4F46E5] cursor-pointer" />
-                  <Trash2 className="w-3.5 h-3.5 text-[#dc3545] cursor-pointer" />
-                </div>
-              </div>
+              )}
             </div>
           </div>
+
+          {/* Separator line */}
+          <div className="w-full border-t border-white"></div>
+
+          {/* Footer */}
+          <div className="p-2 flex justify-end gap-2 bg-[#2a2f35] rounded-b-[4px]">
+            <button 
+              onClick={() => {
+                onClose();
+              }} 
+              className="bg-[#28a745] hover:bg-[#218838] text-white px-4 py-1.5 rounded-[3px] text-[13px] font-bold transition-colors"
+            >
+              Save
+            </button>
+            <button 
+              onClick={onClose}
+              className="bg-[#dc3545] hover:bg-[#c82333] text-white px-4 py-1.5 rounded-[3px] text-[13px] font-bold transition-colors"
+            >
+              Close
+            </button>
+          </div>
         </div>
+
+        {isPageSettingModalOpen && (
+          <PageSettingModal 
+            isOpen={isPageSettingModalOpen} 
+            onClose={() => {
+              setIsPageSettingModalOpen(false);
+              setEditingLabel(null);
+            }} 
+            defaultLabel={editingLabel ? editingLabel.name : selectedLabel}
+            labelData={editingLabel}
+            onSave={() => fetchBarcodeLabels()}
+          />
+        )}
       </>
     );
   }

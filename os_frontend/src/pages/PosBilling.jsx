@@ -289,6 +289,15 @@ export function PosBilling() {
   };
 
   const addToCart = (product) => {
+    if (settings?.negativeStockLock) {
+      const existing = cart.find(item => item.id === product.id);
+      const currentQty = existing ? existing.qty : 0;
+      if (currentQty + 1 > (product.stock || 0)) {
+        alert('Negative Stock Lock is enabled. Insufficient stock!');
+        return;
+      }
+    }
+
     setCart(prevCart => {
       const existing = prevCart.find(item => item.id === product.id);
       let newQty = 1;
@@ -311,6 +320,13 @@ export function PosBilling() {
 
   const updateQty = (id, newQty) => {
     if (newQty < 1) return;
+    if (settings?.negativeStockLock) {
+      const product = products.find(p => p.id === id);
+      if (product && newQty > (product.stock || 0)) {
+        alert('Negative Stock Lock is enabled. Insufficient stock!');
+        return;
+      }
+    }
     setCart(prevCart => prevCart.map(item => {
       if (item.id === id) {
         let newPrice = item.price;
@@ -503,7 +519,7 @@ export function PosBilling() {
   const effectiveRedeemed = redeemedPoints + (useEarnedPoints ? totalEarnedPoints : 0);
   
   const finalAmount = Math.max(0, subtotal - discountAmount - offerDiscountAmount - effectiveRedeemed);
-  const netPayableUI = finalAmount;
+  const netPayableUI = Math.max(0, subtotal - offerDiscountAmount - effectiveRedeemed);
   const totalItems = cart.reduce((acc, item) => acc + item.qty, 0);
 
   return (

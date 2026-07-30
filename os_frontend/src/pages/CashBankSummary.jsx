@@ -1,19 +1,26 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { X, Plus, Upload, Printer, FileDown, Eye, Calendar, Filter } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
 import apiClient from '../api/apiClient';
 
-const DATE_RANGES = ['Last 7 Days', 'Last 15 Days', 'Last 30 Days', 'This Month', 'Last Month', 'Custom'];
+const DATE_RANGES = ['Today', 'Yesterday', 'Last 7 Days', 'Last 30 Days', 'Last Month', 'This Month', 'Custom Range'];
 
 export function CashBankSummary() {
   const navigate = useNavigate();
   const printRef = useRef();
   const { formatAmount, currentCurrency } = useSettings();
 
+  const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const typeParam = searchParams.get('type');
+  const dateRangeParam = searchParams.get('dateRange');
+
   const [accountsList, setAccountsList] = useState([]);
   const [selectedAccountId, setSelectedAccountId] = useState('');
-  const [dateRange, setDateRange] = useState('Last 7 Days');
+  const [dateRange, setDateRange] = useState(dateRangeParam && DATE_RANGES.includes(dateRangeParam) ? dateRangeParam : 'Last 7 Days');
+  const [customStartDate, setCustomStartDate] = useState(new Date().toISOString().split('T')[0]);
+  const [customEndDate, setCustomEndDate] = useState(new Date().toISOString().split('T')[0]);
   const [showPreview, setShowPreview] = useState(false);
   const [accountData, setAccountData] = useState({ openingBalance: 0, transactions: [] });
 
@@ -26,22 +33,73 @@ export function CashBankSummary() {
       const res = await apiClient.get('/banks');
       if (res.data.success && res.data.data.length > 0) {
         setAccountsList(res.data.data);
-        setSelectedAccountId(res.data.data[0].id.toString());
+        
+        let targetId = res.data.data[0].id.toString();
+        if (typeParam === 'cash') {
+          const cashAcc = res.data.data.find(a => (a.name || '').toLowerCase().includes('cash') || (a.type || '').toLowerCase().includes('cash'));
+          if (cashAcc) targetId = cashAcc.id.toString();
+        } else if (typeParam === 'bank') {
+          const bankAcc = res.data.data.find(a => (a.name || '').toLowerCase().includes('bank') || (a.type || '').toLowerCase().includes('bank'));
+          if (bankAcc) targetId = bankAcc.id.toString();
+        }
+        
+        setSelectedAccountId(targetId);
       }
     } catch (err) {
       console.error(err);
     }
   };
 
+  const getDates = () => {
+    let startDate = null;
+    let endDate = null;
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    const offset = today.getTimezoneOffset() * 60000;
+    const fmt = (d) => new Date(d.getTime() - offset).toISOString().split('T')[0];
+
+    switch (dateRange) {
+      case 'Today':
+        startDate = fmt(today); endDate = fmt(today); break;
+      case 'Yesterday': {
+        const y = new Date(today); y.setDate(y.getDate() - 1);
+        startDate = fmt(y); endDate = fmt(y); break;
+      }
+      case 'Last 7 Days': {
+        const s = new Date(today); s.setDate(s.getDate() - 6);
+        startDate = fmt(s); endDate = fmt(today); break;
+      }
+      case 'Last 30 Days': {
+        const s = new Date(today); s.setDate(s.getDate() - 29);
+        startDate = fmt(s); endDate = fmt(today); break;
+      }
+      case 'This Month': {
+        const s = new Date(today.getFullYear(), today.getMonth(), 1);
+        startDate = fmt(s); endDate = fmt(today); break;
+      }
+      case 'Last Month': {
+        const s = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+        const e = new Date(today.getFullYear(), today.getMonth(), 0);
+        startDate = fmt(s); endDate = fmt(e); break;
+      }
+      case 'Custom Range':
+        startDate = customStartDate; endDate = customEndDate; break;
+    }
+    return { startDate, endDate };
+  };
+
   useEffect(() => {
     if (selectedAccountId) {
       fetchTransactions(selectedAccountId);
     }
-  }, [selectedAccountId]);
+  }, [selectedAccountId, dateRange, customStartDate, customEndDate]);
 
   const fetchTransactions = async (id) => {
     try {
-      const res = await apiClient.get(`/banks/${id}/transactions`);
+      const { startDate, endDate } = getDates();
+      const res = await apiClient.get(`/banks/${id}/transactions`, {
+        params: { startDate, endDate }
+      });
       if (res.data.success) {
         const bank = res.data.bank;
         const txs = res.data.data || [];
@@ -89,10 +147,15 @@ export function CashBankSummary() {
   const totalOut = accountData.transactions.reduce((s, t) => s + t.paymentOut, 0);
   const closingBalance = accountData.openingBalance + totalIn - totalOut;
 
-  const dateLabel = dateRange === 'Last 7 Days' ? '17-May-2026 to 23-May-2026'
-    : dateRange === 'Last 15 Days' ? '09-May-2026 to 23-May-2026'
-    : dateRange === 'This Month' ? '01-May-2026 to 23-May-2026'
-    : '01-Apr-2026 to 23-May-2026';
+  const formatDisplayDate = (dString) => {
+    if(!dString) return "";
+    const d = new Date(dString);
+    if(isNaN(d.getTime())) return dString;
+    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
+  };
+
+  const { startDate, endDate } = getDates();
+  const dateLabel = `${formatDisplayDate(startDate)} to ${formatDisplayDate(endDate)}`;
 
   const now = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -278,7 +341,6 @@ export function CashBankSummary() {
               <div className="flex flex-col gap-1">
                 <div className="flex justify-between items-end px-1">
                   <label className="text-[13px] font-bold text-gray-800">Date Range</label>
-                  <span className="text-[13px] font-bold text-[#4F46E5]">({dateLabel})</span>
                 </div>
                 <select
                   value={dateRange}
@@ -287,6 +349,22 @@ export function CashBankSummary() {
                 >
                   {DATE_RANGES.map(d => <option key={d}>{d}</option>)}
                 </select>
+                {dateRange === 'Custom Range' && (
+                  <div className="flex gap-2 mt-1">
+                    <input 
+                      type="date" 
+                      value={customStartDate} 
+                      onChange={e => setCustomStartDate(e.target.value)} 
+                      className="w-1/2 h-[32px] border border-gray-300 rounded-[3px] px-2 text-[13px] outline-none bg-white"
+                    />
+                    <input 
+                      type="date" 
+                      value={customEndDate} 
+                      onChange={e => setCustomEndDate(e.target.value)} 
+                      className="w-1/2 h-[32px] border border-gray-300 rounded-[3px] px-2 text-[13px] outline-none bg-white"
+                    />
+                  </div>
+                )}
               </div>
             </div>
           </div>

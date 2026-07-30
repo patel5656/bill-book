@@ -313,7 +313,7 @@ export function CollectionReportModal({ isOpen, onClose }) {
                   e.preventDefault();
                   e.stopPropagation();
                   onClose();
-                  window.location.href = '/admin/cash_bank_summary';
+                  window.location.href = `/admin/cash_bank_summary?type=cash&dateRange=${encodeURIComponent(period)}`;
                 }}
               >
                 <div className="flex items-center gap-3">
@@ -333,7 +333,7 @@ export function CollectionReportModal({ isOpen, onClose }) {
                   e.preventDefault();
                   e.stopPropagation();
                   onClose();
-                  window.location.href = '/admin/bank-ledger';
+                  window.location.href = `/admin/cash_bank_summary?type=bank&dateRange=${encodeURIComponent(period)}`;
                 }}
               >
                 <div className="flex items-center gap-3">

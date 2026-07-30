@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X } from 'lucide-react';
+import { X, IndianRupee, Percent, PartyPopper, Tag } from 'lucide-react';
 import apiClient from '../api/apiClient';
 
 export function OfferManagementModal({ isOpen, onClose, onSubmit, editData }) {
@@ -8,7 +8,8 @@ export function OfferManagementModal({ isOpen, onClose, onSubmit, editData }) {
   const [isActive, setIsActive] = useState(true);
   const [offerType, setOfferType] = useState('Flat Discount');
   const [offerName, setOfferName] = useState('');
-  const [priority, setPriority] = useState('P3');
+  const [priority, setPriority] = useState(1);
+  const [minCartValue, setMinCartValue] = useState(0);
   const [productSelection, setProductSelection] = useState('Select Specific Category');
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
@@ -35,7 +36,8 @@ export function OfferManagementModal({ isOpen, onClose, onSubmit, editData }) {
       setStartDate(editData.startDate || '');
       setEndDate(editData.endDate || '');
       setOfferDescription(editData.offerDescription || '');
-      setPriority(editData.priority || 'P3');
+      setPriority(editData.priority ? Number(editData.priority) : 1);
+      setMinCartValue(editData.minCart && editData.minCart !== '-' ? Number(editData.minCart) : 0);
       
       if (editData.target) {
         if (editData.target.startsWith('CATEGORY: ')) {
@@ -57,7 +59,8 @@ export function OfferManagementModal({ isOpen, onClose, onSubmit, editData }) {
       setStartDate('');
       setEndDate('');
       setOfferDescription('');
-      setPriority('P3');
+      setPriority(1);
+      setMinCartValue(0);
       setSelectedCategory('');
       setSelectedProduct('');
       setBuyQty(1);
@@ -126,12 +129,12 @@ export function OfferManagementModal({ isOpen, onClose, onSubmit, editData }) {
         schedule: startDate && endDate ? `${startDate} to ${endDate}` : 'Always Active',
         offerDescription,
         status: isActive ? 'ACTIVE' : 'INACTIVE',
-        minCart: '-',
+        minCart: String(minCartValue),
         target: targetStr,
         type: typeStr,
         offerValue: valueStr,
         scheduleIcon: startDate && endDate ? 'CalendarClock' : null,
-        priority: priority
+        priority: String(priority)
       };
 
       if (isEditMode) {
@@ -173,32 +176,16 @@ export function OfferManagementModal({ isOpen, onClose, onSubmit, editData }) {
         <div className="p-6 bg-white overflow-y-auto max-h-[calc(100vh-150px)] custom-scrollbar">
           <div className="flex flex-col gap-5">
             
-            {/* Row 1: Offer Name & Priority */}
-            <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-4">
-              <div className="flex flex-col gap-1 w-full">
-                <label className="text-[14px] font-bold text-gray-800">Offer Name</label>
-                <input 
-                  type="text" 
-                  value={offerName}
-                  onChange={(e) => setOfferName(e.target.value)}
-                  placeholder="E.g. Diwali Mega Sale"
-                  className="w-full border border-[#4F46E5] bg-[#e8e5ff] placeholder-gray-500 rounded-[3px] px-3 py-2 text-[14px] outline-none focus:border-[#4F46E5] shadow-[0_0_0_0.2rem_rgba(79,70,229,0.25)] font-bold"
-                />
-              </div>
-              <div className="flex flex-col gap-1 w-full md:w-[150px]">
-                <label className="text-[14px] font-bold text-gray-800">Priority</label>
-                <select 
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value)}
-                  className="w-full border border-gray-300 rounded-[3px] px-3 py-[9px] text-[14px] outline-none focus:border-[#4F46E5] text-gray-800 bg-white font-medium"
-                >
-                  <option value="P1">P1 (Highest)</option>
-                  <option value="P2">P2 (High)</option>
-                  <option value="P3">P3 (Normal)</option>
-                  <option value="P4">P4 (Low)</option>
-                  <option value="P5">P5 (Lowest)</option>
-                </select>
-              </div>
+            {/* Row 1: Offer Name */}
+            <div className="flex flex-col gap-1 w-full">
+              <label className="text-[14px] font-bold text-gray-800">Offer Name</label>
+              <input 
+                type="text" 
+                value={offerName}
+                onChange={(e) => setOfferName(e.target.value)}
+                placeholder="E.g. Diwali Mega Sale"
+                className="w-full border border-[#4F46E5] bg-[#e8e5ff] placeholder-gray-500 rounded-[3px] px-3 py-2 text-[14px] outline-none focus:border-[#4F46E5] shadow-[0_0_0_0.2rem_rgba(79,70,229,0.25)] font-bold"
+              />
             </div>
 
             {/* Row 2: Offer Type & Product Selection */}
@@ -211,10 +198,10 @@ export function OfferManagementModal({ isOpen, onClose, onSubmit, editData }) {
                   className="w-full border border-gray-300 rounded-[3px] px-3 py-[9px] text-[14px] outline-none focus:border-[#4F46E5] text-gray-800 bg-white font-medium"
                 >
                   <option value="Buy 1 Get 1">Buy X Get Y Free</option>
-                  <option value="Flat Discount">Flat Discount</option>
-                  <option value="Percentage Discount">Percentage Discount</option>
-                  <option value="Festival Discount">Festival Discount</option>
-                  <option value="Product Offer">Product Offer</option>
+                  <option value="Flat Discount">Flat Discount (₹)</option>
+                  <option value="Percentage Discount">Percentage Discount (%)</option>
+                  <option value="Festival Discount">Festival Discount (🎉)</option>
+                  <option value="Product Offer">Product Offer (🏷️)</option>
                 </select>
               </div>
 
@@ -303,16 +290,47 @@ export function OfferManagementModal({ isOpen, onClose, onSubmit, editData }) {
                   </div>
                   <div className="flex flex-col gap-1 w-full">
                     <label className="text-[13px] font-bold text-gray-800">Discount Value</label>
-                    <input 
-                      type="number" 
-                      value={discountValue}
-                      onChange={(e) => setDiscountValue(e.target.value)}
-                      placeholder="e.g. 10"
-                      className="w-full border border-gray-300 rounded-[3px] px-3 py-[7px] text-[14px] outline-none focus:border-[#4F46E5] text-gray-800 bg-white"
-                    />
+                    <div className="relative flex items-center border border-gray-300 rounded-[3px] bg-white overflow-hidden focus-within:border-[#4F46E5] focus-within:ring-1 focus-within:ring-[#4F46E5]">
+                      <input 
+                        type="number" 
+                        value={discountValue}
+                        onChange={(e) => setDiscountValue(e.target.value)}
+                        placeholder="e.g. 10"
+                        className="w-full py-[7px] pl-3 pr-2 text-[14px] outline-none text-gray-800 bg-transparent"
+                      />
+                      <div className="flex items-center justify-center pl-1 pr-3 text-gray-500">
+                        {offerType === 'Percentage Discount' || discountType === 'Percentage' ? <Percent size={18} /> : 
+                         offerType === 'Festival Discount' ? <PartyPopper size={18} /> : 
+                         offerType === 'Product Offer' ? <Tag size={18} /> : 
+                         <IndianRupee size={18} />}
+                      </div>
+                    </div>
                   </div>
                 </div>
               )}
+            </div>
+
+            {/* Row 3.5: Min Cart Value & Priority */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1 w-full">
+                <label className="text-[14px] font-bold text-gray-800">Min Cart Value (₹)</label>
+                <input 
+                  type="number" 
+                  value={minCartValue}
+                  onChange={(e) => setMinCartValue(e.target.value)}
+                  className="w-full border border-gray-300 rounded-[3px] px-3 py-[9px] text-[14px] outline-none focus:border-[#4F46E5] text-gray-800 bg-white"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1 w-full">
+                <label className="text-[14px] font-bold text-gray-800">Priority (1 = Highest)</label>
+                <input 
+                  type="number" 
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value)}
+                  className="w-full border border-gray-300 rounded-[3px] px-3 py-[9px] text-[14px] outline-none focus:border-[#4F46E5] text-gray-800 bg-white"
+                />
+              </div>
             </div>
 
             {/* Row 4: Start Date & End Date */}

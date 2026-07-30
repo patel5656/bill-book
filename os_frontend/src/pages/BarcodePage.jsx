@@ -1,9 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RefreshCw, X, Settings, Check, Printer, Type, QrCode, Image as ImageIcon, Square, Circle, Minus, Save, ChevronDown, ChevronUp, Barcode as BarcodeIcon, Info, Eye, Edit, Trash2 } from 'lucide-react';
+import { RefreshCw, X, Settings, Check, Printer, Type, QrCode, Image as ImageIcon, Square, Circle, Minus, Save, ChevronDown, ChevronUp, Barcode as BarcodeIcon, Info, Eye, Edit, Trash2, ScanBarcode } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import Barcode from 'react-barcode';
+import { getBarcodeSettings } from '../api/barcodeSettings';
 import { cn } from '../utils';
 import apiClient from '../api/apiClient';
 import { ProductSelectDropdown } from '../components/ProductSelectDropdown';
+import { ItemMasterModal } from '../components/ItemMasterModal';
 
 // Custom YouTube SVG Icon
 const YoutubeIcon = ({ className }) => (
@@ -46,9 +50,14 @@ export function BarcodePage() {
   const [units, setUnits] = useState([]);
   const [selectedProduct, setSelectedProduct] = useState('');
   const [selectedUnit, setSelectedUnit] = useState('');
+  const [searchMode, setSearchMode] = useState('Product Name');
   const [printList, setPrintList] = useState([]);
   const [editingItem, setEditingItem] = useState(null);
   const [viewingItem, setViewingItem] = useState(null);
+  const [isItemModalOpen, setIsItemModalOpen] = useState(false);
+  const [itemModalData, setItemModalData] = useState(null);
+  const [printRowModal, setPrintRowModal] = useState(null);
+  const [printRowQty, setPrintRowQty] = useState(1);
 
   // Form Fields mapped to product
   const [barcodeInput, setBarcodeInput] = useState('');
@@ -57,18 +66,35 @@ export function BarcodePage() {
   const [wholesalePriceInput, setWholesalePriceInput] = useState('0');
   const [printQty, setPrintQty] = useState('0');
 
+  // Active Template State
+  const [templates, setTemplates] = useState([]);
+  const [selectedTemplateName, setSelectedTemplateName] = useState('');
+  const [activeTemplate, setActiveTemplate] = useState(null);
+
   useEffect(() => {
     fetchInitialData();
   }, []);
 
+  useEffect(() => {
+    const tmpl = templates.find(t => t.name === selectedTemplateName);
+    setActiveTemplate(tmpl || null);
+  }, [selectedTemplateName, templates]);
+
   const fetchInitialData = async () => {
     try {
-      const [prodRes, unitRes] = await Promise.all([
+      const [prodRes, unitRes, templateRes] = await Promise.all([
         apiClient.get('/products'),
-        apiClient.get('/units')
+        apiClient.get('/units'),
+        getBarcodeSettings()
       ]);
       setProducts(prodRes.data?.data || prodRes.data?.products || (Array.isArray(prodRes.data) ? prodRes.data : []));
       setUnits(unitRes.data?.data || (Array.isArray(unitRes.data) ? unitRes.data : []));
+      if (templateRes && templateRes.success) {
+        setTemplates(templateRes.data);
+        if (templateRes.data.length > 0) {
+          setSelectedTemplateName(templateRes.data[0].name);
+        }
+      }
     } catch (error) {
       console.error('Error fetching initial data:', error);
     }
@@ -78,7 +104,7 @@ export function BarcodePage() {
     const prodId = e.target.value;
     setSelectedProduct(prodId);
     if (prodId) {
-      const prod = products.find(p => p.id.toString() === prodId);
+      const prod = products.find(p => p.id.toString() === prodId.toString());
       if (prod) {
         setBarcodeInput(prod.barcode || '');
         setMrpInput(prod.mrp?.toString() || '0');
@@ -100,14 +126,15 @@ export function BarcodePage() {
     if (!selectedProduct) return alert('Please select a product');
     if (!printQty || parseInt(printQty) <= 0) return alert('Please enter a valid quantity');
     
-    const prod = products.find(p => p.id.toString() === selectedProduct);
+    const prod = products.find(p => p.id.toString() === String(selectedProduct));
     const newItem = {
       id: Date.now(),
       productId: selectedProduct,
       name: prod?.name || 'Unknown',
       barcode: barcodeInput,
       quantity: printQty,
-      salePrice: salePriceInput
+      salePrice: salePriceInput,
+      mrp: mrpInput
     };
     setPrintList([...printList, newItem]);
     
@@ -179,6 +206,7 @@ export function BarcodePage() {
       height: type === 'barcode' ? 45 : type === 'qrcode' ? 60 : type === 'image' ? 60 : type === 'circle' ? 40 : type === 'line' ? 2 : 25,
       text: type === 'text' ? 'Sample Text' : type === 'barcode' ? '12345678' : type === 'qrcode' ? 'https://google.com' : type === 'image' ? 'Image' : '',
       fontSize: 12,
+      field: type === 'text' ? 'Static Text' : undefined
     };
     setElements([...elements, newEl]);
     setSelectedId(newEl.id);
@@ -321,12 +349,40 @@ export function BarcodePage() {
           </div>
 
           <button 
-            onClick={() => {
-              alert(`Template "${templateName || 'Default'}" saved with ${elements.length} elements.`);
-              setShowDesigner(false);
-              setElements([]);
-              setSelectedId(null);
-              setShowPageSetup(false);
+            onClick={async () => {
+              try {
+                const payload = {
+                  name: templateName || 'Custom Template',
+                  pageWidth,
+                  pageHeight,
+                  leftMargin,
+                  rightMargin,
+                  labelGap,
+                  heightGap,
+                  labelsInRow: labelCount,
+                  pageBreak,
+                  elements: elements
+                };
+                
+                let res;
+                if (activeTemplate && activeTemplate.name === templateName) {
+                  res = await apiClient.put(`/barcode-settings/${activeTemplate.id}`, payload);
+                } else {
+                  res = await apiClient.post('/barcode-settings', payload);
+                }
+                
+                if (res.data?.success) {
+                  alert('Template saved successfully!');
+                  fetchInitialData();
+                  setShowDesigner(false);
+                  setElements([]);
+                  setSelectedId(null);
+                  setShowPageSetup(false);
+                }
+              } catch (e) {
+                console.error(e);
+                alert('Failed to save template');
+              }
             }}
             className="bg-[#28a745] hover:bg-[#218838] text-white px-4 h-[32px] rounded-[3px] flex items-center justify-center gap-1.5 text-[13px] font-bold transition-colors focus:outline-none"
           >
@@ -731,6 +787,32 @@ export function BarcodePage() {
                   </div>
                 )}
 
+                {/* Data Binding for Text */}
+                {selectedEl.type === 'text' && (
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-bold text-gray-500">Data Binding</label>
+                    <select 
+                      value={selectedEl.field || 'Static Text'}
+                      onChange={(e) => {
+                         const field = e.target.value;
+                         let defaultText = selectedEl.text;
+                         if (field === 'Product Name') defaultText = 'Product Name';
+                         if (field === 'MRP') defaultText = '₹0';
+                         if (field === 'Sale Price') defaultText = '₹0';
+                         if (field === 'Company Name') defaultText = 'SWAYAM BILL';
+                         setElements(prev => prev.map(el => el.id === selectedId ? { ...el, field, text: field === 'Static Text' ? el.text : defaultText } : el));
+                      }}
+                      className="h-[28px] border border-gray-300 rounded-[3px] px-2 text-[12px] outline-none text-gray-700 bg-white mb-2"
+                    >
+                      <option value="Static Text">Static Text</option>
+                      <option value="Product Name">Product Name</option>
+                      <option value="MRP">MRP</option>
+                      <option value="Sale Price">Sale Price</option>
+                      <option value="Company Name">Company Name</option>
+                    </select>
+                  </div>
+                )}
+
                 {/* Font Size */}
                 {selectedEl.type === 'text' && (
                   <div className="flex flex-col gap-1">
@@ -840,16 +922,43 @@ export function BarcodePage() {
                   <div className="flex-1 relative flex">
                     <input 
                       list="barcode-templates"
+                      value={selectedTemplateName}
+                      onChange={e => setSelectedTemplateName(e.target.value)}
                       placeholder="Select Template (or use default)"
                       className="w-full h-[32px] border border-gray-300 rounded-[3px] px-2 text-[13px] outline-none text-gray-700 bg-white focus:border-[#4F46E5]"
                     />
                     <datalist id="barcode-templates">
-                      <option value="Select Template (or use default)" />
+                      {templates.map(t => <option key={t.id} value={t.name} />)}
                     </datalist>
                   </div>
                   <button 
-                    onClick={() => setShowTemplates(true)}
+                    onClick={() => {
+                      if (activeTemplate) {
+                         setTemplateName(activeTemplate.name);
+                         setPageWidth(activeTemplate.pageWidth || '50mm');
+                         setPageHeight(activeTemplate.pageHeight || '25mm');
+                         setLeftMargin(activeTemplate.leftMargin || '0.5mm');
+                         setRightMargin(activeTemplate.rightMargin || '0.5mm');
+                         setLabelGap(activeTemplate.labelGap || '1mm');
+                         setHeightGap(activeTemplate.heightGap || '1mm');
+                         setLabelCount(activeTemplate.labelsInRow || '1');
+                         setPageBreak(activeTemplate.pageBreak || 'No');
+                         
+                         let loadedElements = [];
+                         try {
+                           loadedElements = typeof activeTemplate.elements === 'string' 
+                             ? JSON.parse(activeTemplate.elements) 
+                             : (activeTemplate.elements || []);
+                         } catch (e) {}
+                         setElements(loadedElements);
+                      } else {
+                         setElements([]);
+                         setTemplateName('');
+                      }
+                      setShowDesigner(true);
+                    }}
                     className="bg-[#4F46E5] hover:bg-[#4338ca] text-white px-2.5 rounded-[3px] flex items-center justify-center transition-colors focus:outline-none"
+                    title="Edit Template in Designer"
                   >
                     <Settings className="w-4 h-4" strokeWidth={2} />
                   </button>
@@ -860,8 +969,12 @@ export function BarcodePage() {
               <div className="flex gap-4 items-end">
                 <div className="flex-1 flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="bg-[#4F46E5] text-white text-[11px] font-bold px-2 py-0.5 rounded-[2px] leading-none select-none">
-                      Barcode
+                    <span 
+                      onClick={() => setSearchMode(prev => prev === 'Product Name' ? 'Product Code' : 'Product Name')}
+                      className="bg-[#4F46E5] text-white text-[11px] font-bold px-2 py-0.5 rounded-[2px] leading-none select-none cursor-pointer whitespace-nowrap"
+                      title="Click to toggle search mode"
+                    >
+                      {searchMode === 'Product Code' ? 'Product Code' : 'Product Name'}
                     </span>
                     <div className="flex items-center gap-1.5">
                       <div 
@@ -884,8 +997,12 @@ export function BarcodePage() {
                       products={products}
                       value={selectedProduct}
                       onChange={(id) => handleProductSelect({ target: { value: id } })}
-                      onEdit={() => {}}
+                      onEdit={(data) => {
+                        setItemModalData(data);
+                        setIsItemModalOpen(true);
+                      }}
                       onDelete={() => {}}
+                      searchMode={searchMode}
                     />
                   </div>
                 </div>
@@ -1030,7 +1147,26 @@ export function BarcodePage() {
 
             {/* Right Preview */}
             <div className="w-full md:w-[380px] flex flex-col">
-              <div className="w-full h-full min-h-[190px] border border-gray-800 bg-[#f8f9fa] flex items-center justify-center rounded-[3px] p-4">
+              <div className="w-full h-full min-h-[190px] border border-gray-800 bg-[#f8f9fa] flex flex-col items-center justify-center rounded-[3px] p-4 gap-6">
+                
+                {selectedProduct ? (
+                  <div className="bg-white border border-gray-300 shadow-sm p-3 w-[240px] flex flex-col items-center text-center">
+                    <span className="text-[14px] font-bold text-gray-900 mb-1 leading-tight">{products.find(p => p.id.toString() === selectedProduct.toString())?.name || 'Product'}</span>
+                    
+                    <div className="flex items-center gap-3 text-[11px] font-bold text-gray-800 mb-2">
+                       <span>MRP: ₹{mrpInput}</span>
+                       <span>Price: ₹{salePriceInput}</span>
+                    </div>
+                    
+                    <Barcode value={barcodeInput || '1234567890'} width={1.5} height={40} fontSize={13} margin={0} displayValue={true} />
+                  </div>
+                ) : (
+                  <div className="text-gray-400 text-[13px] font-medium flex flex-col items-center">
+                     <BarcodeIcon className="w-10 h-10 mb-2 opacity-30" />
+                     <span>No product selected for preview</span>
+                  </div>
+                )}
+
                 <div className="flex items-center gap-2">
                   <div 
                     onClick={() => setIsSpecialCommision(!isSpecialCommision)}
@@ -1059,7 +1195,7 @@ export function BarcodePage() {
             >
               <Check className="w-3.5 h-3.5" strokeWidth={3} /> Submit
             </button>
-            <button className="bg-[#4F46E5] hover:bg-[#4338ca] text-white px-4 py-1.5 rounded-[3px] text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors focus:outline-none">
+            <button onClick={() => window.print()} className="bg-[#4F46E5] hover:bg-[#4338ca] text-white px-4 py-1.5 rounded-[3px] text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors focus:outline-none">
               <Printer className="w-[14px] h-[14px]" strokeWidth={2} /> Print
             </button>
           </div>
@@ -1081,38 +1217,74 @@ export function BarcodePage() {
               </thead>
               <tbody>
                 {printList.map((item, index) => (
-                  <tr key={item.id} className="border-b border-gray-200">
-                    <td className="py-2 px-2 text-left text-[12px] font-medium border-r border-gray-200">{index + 1}</td>
-                    <td className="py-2 px-2 text-left text-[12px] font-medium border-r border-gray-200">{item.name}</td>
-                    <td className="py-2 px-2 text-left text-[12px] font-medium border-r border-gray-200">{item.barcode}</td>
-                    <td className="py-2 px-2 text-left text-[12px] font-medium border-r border-gray-200">{item.quantity}</td>
-                    <td className="py-2 px-2 text-left text-[12px] font-medium border-r border-gray-200">{item.salePrice}</td>
-                    <td className="py-2 px-2 text-center">
-                      <div className="flex items-center justify-center gap-2">
-                        <button 
-                          onClick={() => handleViewItem(item)}
-                          className="text-[#4F46E5] hover:text-[#4338ca] bg-[#e0f7fa] p-1.5 rounded-sm transition-colors focus:outline-none"
-                          title="View"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
-                        <button 
-                          onClick={() => handleEditItem(item)}
-                          className="text-[#0d6efd] hover:text-[#0b5ed7] bg-[#e6f0ff] p-1.5 rounded-sm transition-colors focus:outline-none"
-                          title="Edit"
-                        >
-                          <Edit className="w-3.5 h-3.5" />
-                        </button>
-                        <button 
-                          onClick={() => handleRemoveFromList(item.id)}
-                          className="text-[#dc3545] hover:text-[#c82333] bg-[#fce4e4] p-1.5 rounded-sm transition-colors focus:outline-none"
-                          title="Delete"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                  <React.Fragment key={item.id}>
+                    <tr className="border-b border-gray-200">
+                      <td className="py-2 px-2 text-left text-[12px] font-medium border-r border-gray-200">{index + 1}</td>
+                      <td className="py-2 px-2 text-left text-[12px] font-medium border-r border-gray-200">{item.name}</td>
+                      <td className="py-2 px-2 text-left text-[12px] font-medium border-r border-gray-200">{item.barcode}</td>
+                      <td className="py-2 px-2 text-left text-[12px] font-medium border-r border-gray-200">{item.quantity}</td>
+                      <td className="py-2 px-2 text-left text-[12px] font-medium border-r border-gray-200">{item.salePrice}</td>
+                      <td className="py-2 px-2 text-center">
+                        <div className="flex items-center justify-center gap-2">
+                          <button 
+                            onClick={() => {
+                              setPrintRowQty(item.quantity || 1);
+                              setPrintRowModal(item);
+                            }}
+                            className="text-[#4F46E5] hover:text-[#4338ca] bg-[#e0f7fa] p-1.5 rounded-sm transition-colors focus:outline-none"
+                            title="Print"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </button>
+                          <button 
+                            onClick={() => handleEditItem(item)}
+                            className="text-[#0d6efd] hover:text-[#0b5ed7] bg-[#e6f0ff] p-1.5 rounded-sm transition-colors focus:outline-none"
+                            title="Edit"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </button>
+                          <button 
+                            onClick={() => handleRemoveFromList(item.id)}
+                            className="text-[#dc3545] hover:text-[#c82333] bg-[#fce4e4] p-1.5 rounded-sm transition-colors focus:outline-none"
+                            title="Delete"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                    {printRowModal && printRowModal.id === item.id && (
+                      <tr className="bg-[#8fbce8] border-b border-[#7da9d6] print:hidden">
+                        <td colSpan="6" className="py-2 px-4">
+                          <div className="flex items-center justify-center gap-4">
+                            <span className="text-[#1a365d] font-bold text-[13px]">Enter Quantity to Print:</span>
+                            <input 
+                              type="number" 
+                              value={printRowQty} 
+                              onChange={(e) => setPrintRowQty(e.target.value)}
+                              className="w-[60px] h-[26px] bg-[#d0e5f5] border border-blue-400 rounded-[3px] text-center font-bold text-blue-700 outline-none"
+                              min="1"
+                            />
+                            <button 
+                              onClick={() => {
+                                window.print();
+                                setTimeout(() => setPrintRowModal(null), 100);
+                              }}
+                              className="bg-[#28a745] hover:bg-[#218838] text-white px-3 py-1 rounded-[3px] font-bold text-[12px] flex items-center gap-1 shadow-sm"
+                            >
+                              <Printer className="w-3.5 h-3.5" /> Print
+                            </button>
+                            <button 
+                              onClick={() => setPrintRowModal(null)}
+                              className="bg-[#6c757d] hover:bg-[#5a6268] text-white px-3 py-1 rounded-[3px] font-bold text-[12px] flex items-center gap-1 shadow-sm"
+                            >
+                              <X className="w-3.5 h-3.5" /> Cancel
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
                 ))}
                 {printList.length === 0 && (
                   <tr>
@@ -1162,23 +1334,166 @@ export function BarcodePage() {
         </div>
       )}
 
-      {/* View Modal */}
-      {viewingItem && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[9999]">
-          <div className="bg-white rounded-[3px] p-5 w-[400px] shadow-2xl">
-            <h2 className="text-[15px] font-bold text-gray-800 mb-4 border-b pb-2">View Print Item</h2>
-            <div className="flex flex-col gap-3 text-[13px] text-gray-700">
-              <div className="grid grid-cols-3 border-b pb-1"><span className="font-bold text-gray-800">Product Name</span> <span className="col-span-2">{viewingItem.name}</span></div>
-              <div className="grid grid-cols-3 border-b pb-1"><span className="font-bold text-gray-800">Barcode</span> <span className="col-span-2">{viewingItem.barcode}</span></div>
-              <div className="grid grid-cols-3 border-b pb-1"><span className="font-bold text-gray-800">Quantity</span> <span className="col-span-2">{viewingItem.quantity}</span></div>
-              <div className="grid grid-cols-3 border-b pb-1"><span className="font-bold text-gray-800">Sale Price</span> <span className="col-span-2">{viewingItem.salePrice}</span></div>
-              <div className="flex gap-2 justify-end mt-4">
-                <button className="bg-[#4F46E5] hover:bg-[#4338ca] text-white px-4 py-1.5 rounded-[3px] text-[13px] font-medium transition-colors" onClick={() => setViewingItem(null)}>Close</button>
+      {/* Item Master Modal (for adding/editing products) */}
+      <ItemMasterModal
+        isOpen={isItemModalOpen}
+        onClose={() => setIsItemModalOpen(false)}
+        editData={itemModalData}
+        onSave={async (newItem) => {
+          try {
+            // Auto-create category if new
+            if (newItem.category && newItem.category.trim() !== '') {
+              try {
+                const catRes = await apiClient.get('/categories');
+                const existingCategories = catRes.data?.data || [];
+                const exists = existingCategories.some(
+                  c => c.name.toLowerCase() === newItem.category.trim().toLowerCase()
+                );
+                if (!exists) {
+                  await apiClient.post('/categories', {
+                    name: newItem.category.trim(),
+                    purchaseDiscount: 0,
+                    saleDiscount: 0,
+                    isActive: true,
+                    attributes: []
+                  });
+                }
+              } catch (catErr) {
+                console.error('Failed to auto-create category:', catErr);
+              }
+            }
+
+            const payload = {
+              ...newItem,
+              sku: newItem.sku || `SKU${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`,
+              price: parseFloat(newItem.price) || 0,
+              mrp: parseFloat(newItem.mrp) || 0,
+              stock: parseInt(newItem.qty) || 0,
+            };
+
+            const isEdit = itemModalData && itemModalData.id;
+            const res = isEdit 
+              ? await apiClient.put(`/products/${itemModalData.id}`, payload)
+              : await apiClient.post('/products', payload);
+
+            if (res.data?.success) {
+              await fetchInitialData();
+              if (res.data.data && res.data.data.id) {
+                setSelectedProduct(res.data.data.id.toString());
+              } else if (!isEdit) {
+                 // Try to select by name if ID isn't returned
+                 const updatedProdRes = await apiClient.get('/products');
+                 const allProds = updatedProdRes.data?.data || [];
+                 const justAdded = allProds.find(p => p.name === payload.name);
+                 if (justAdded) setSelectedProduct(justAdded.id.toString());
+              }
+            }
+          } catch (error) {
+            console.error('Failed to save product:', error);
+            alert('Failed to save product');
+          }
+          setIsItemModalOpen(false);
+        }}
+        products={products}
+      />
+
+
+      {/* Hidden Print Section for QR Codes */}
+      <style>
+        {`
+          @media print {
+            @page {
+              size: ${activeTemplate?.pageWidth || '50mm'} ${activeTemplate?.pageHeight || '25mm'};
+              margin: ${activeTemplate?.marginTop || '0mm'} ${activeTemplate?.marginRight || '0mm'} ${activeTemplate?.marginBottom || '0mm'} ${activeTemplate?.marginLeft || '0mm'};
+            }
+            body * { visibility: hidden; }
+            #qr-print-section, #qr-print-section * { visibility: visible; }
+            #qr-print-section {
+              position: absolute;
+              left: 0;
+              top: 0;
+              width: 100%;
+              display: flex;
+              flex-wrap: wrap;
+              gap: ${activeTemplate?.labelGap || '2mm'};
+              padding: 0;
+              margin: 0;
+            }
+            .print-item {
+              width: ${activeTemplate?.pageWidth || '50mm'};
+              height: ${activeTemplate?.pageHeight || '25mm'};
+              overflow: hidden;
+              page-break-inside: avoid;
+              box-sizing: border-box;
+            }
+          }
+        `}
+      </style>
+      <div id="qr-print-section" className="hidden print:flex print:flex-wrap">
+        {printRowModal && Array.from({ length: Math.max(1, parseInt(printRowQty) || 1) }).map((_, i) => {
+          let tmplElements = [];
+          if (activeTemplate?.elements) {
+            try {
+              tmplElements = typeof activeTemplate.elements === 'string' ? JSON.parse(activeTemplate.elements) : activeTemplate.elements;
+            } catch(e){}
+          }
+          
+          if (tmplElements && tmplElements.length > 0) {
+            // Render Dynamic Designer Template
+            return (
+              <div key={i} className="print-item bg-white relative">
+                {tmplElements.map(el => {
+                  let text = el.text;
+                  if (el.type === 'text') {
+                    if (el.field === 'Product Name') text = printRowModal.name;
+                    if (el.field === 'MRP') text = `MRP: ₹${printRowModal.mrp || 0}`;
+                    if (el.field === 'Sale Price') text = `Price: ₹${printRowModal.salePrice || printRowModal.price || 0}`;
+                    if (el.field === 'Company Name') text = activeTemplate?.barcodeHeading || 'SWAYAM BILL';
+                  }
+                  
+                  return (
+                    <div key={el.id} style={{ position: 'absolute', left: `${el.x}px`, top: `${el.y}px`, width: `${el.width}px`, height: `${el.height}px` }}>
+                      {el.type === 'text' && <span style={{ fontSize: `${el.fontSize}px`, fontWeight: 'bold' }} className="whitespace-nowrap">{text}</span>}
+                      {el.type === 'barcode' && <Barcode value={printRowModal.barcode || printRowModal.id?.toString() || '12345'} width={el.width/100} height={el.height - 15} fontSize={10} margin={0} displayValue={true} />}
+                      {el.type === 'qrcode' && <QRCodeSVG value={printRowModal.barcode || printRowModal.id?.toString() || '12345'} size={Math.min(el.width, el.height)} />}
+                      {el.type === 'image' && <ImageIcon className="w-full h-full text-gray-300" />}
+                      {el.type === 'rectangle' && <div className="w-full h-full border-[2px] border-black" />}
+                      {el.type === 'circle' && <div className="w-full h-full border-[2px] border-black rounded-full" />}
+                      {el.type === 'line' && <div className="w-full border-t-[2px] border-black" />}
+                    </div>
+                  );
+                })}
               </div>
+            );
+          }
+          
+          // Render Static Template (Fallback)
+          return (
+            <div key={i} className="print-item bg-white flex flex-col items-center justify-center text-center p-1">
+              {(activeTemplate?.showHeading !== false) && (
+                <span className="text-[12px] font-bold text-gray-900 leading-none mb-1">
+                  {activeTemplate?.barcodeHeading || 'SWAYAM BILL'}
+                </span>
+              )}
+              <span className="text-[14px] font-bold text-gray-900 mb-1 leading-tight">{printRowModal.name}</span>
+              <div className="flex items-center gap-2 text-[11px] font-bold text-gray-800 mb-1">
+                 {(activeTemplate?.showMRP !== false) && <span>MRP: ₹{printRowModal.mrp || 0}</span>}
+                 {(activeTemplate?.showSalePrice !== false) && <span>Price: ₹{printRowModal.salePrice || printRowModal.price || 0}</span>}
+              </div>
+              {!activeTemplate?.hideBarcode && (
+                <Barcode 
+                  value={printRowModal.barcode || printRowModal.id?.toString() || '12345'} 
+                  width={1.5} 
+                  height={30} 
+                  fontSize={12} 
+                  margin={0} 
+                  displayValue={true} 
+                />
+              )}
             </div>
-          </div>
-        </div>
-      )}
+          );
+        })}
+      </div>
 
     </div>
   );

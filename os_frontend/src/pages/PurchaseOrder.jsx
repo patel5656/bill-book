@@ -490,14 +490,14 @@ export function PurchaseOrder() {
   const grandFinalAmount = Math.max(0, grandBaseAmount - appliedDiscAmount) + totalFreight;
 
   const allColumnIds = [
-    'sno', 'productCode', 'brand', 'product', 'batch',
+    'sno', 'productCode', 'brand', 'product', 'batch', 'qty',
     'primaryOpeningQty', 'pUnit', 'secOpeningQty', 'sUnit', 'hsn', 'gst', 'freeQty', 'mrp',
     'purchasePrice', 'price', 'disc1', 'disc2', 'imei', 'amount', 'action'
   ];
 
   const colVisible = {
     sno: true, productCode: settings.showProductCode, brand: settings.showCompany,
-    product: true, batch: settings.showBatchNo, 
+    product: true, batch: settings.showBatchNo, qty: settings.manualQty,
     primaryOpeningQty: settings.primaryOpeningQty, pUnit: settings.pUnit, secOpeningQty: settings.secOpeningQty, sUnit: settings.sUnit,
     hsn: settings.showHSN, gst: settings.showGST, freeQty: settings.showFreeQty,
     mrp: settings.showMRP,
@@ -507,7 +507,7 @@ export function PurchaseOrder() {
   };
 
   const colWidths = {
-    sno: '40px', productCode: '90px', brand: '130px', product: 'minmax(200px, 1fr)', batch: '90px', 
+    sno: '40px', productCode: '90px', brand: '130px', product: 'minmax(200px, 1fr)', batch: '90px', qty: '80px',
     primaryOpeningQty: '100px', pUnit: '70px', secOpeningQty: '100px', sUnit: '70px',
     hsn: '80px', gst: '80px', freeQty: '80px',
     mrp: '80px', purchasePrice: '90px',
@@ -701,6 +701,7 @@ export function PurchaseOrder() {
                 </div>
               </div>
               {settings.showBatchNo && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex items-center justify-center hover:bg-gray-700 transition-colors">BATCH NO</div>}
+              {settings.manualQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">QTY</div>}
               {settings.primaryOpeningQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">P.QTY</div>}
               {settings.pUnit && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">P.Unit</div>}
               {settings.secOpeningQty && <div className="border-r border-gray-600 py-2 text-[12px] font-bold flex flex-col items-center justify-center hover:bg-gray-700 transition-colors leading-tight">S.QTY</div>}
@@ -828,6 +829,12 @@ export function PurchaseOrder() {
                           </div>
                         </div>
                       )}
+                    </div>
+                  )}
+
+                  {settings.manualQty && (
+                    <div className="border-r border-gray-200 p-1">
+                       <input type="number" placeholder="0" value={row.qty || ''} onChange={(e) => updateRow(idx, 'qty', e.target.value)} className="w-full h-full border border-gray-200 rounded-[3px] px-2 text-[13px] outline-none text-center font-bold" />
                     </div>
                   )}
 
