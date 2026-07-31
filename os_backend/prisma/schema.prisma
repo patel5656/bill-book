@@ -270,6 +270,8 @@ model Invoice {
   totalIgst      Float         @default(0)
   tcsAmount      Float         @default(0)
   paymentMode    String        @default("Cash")
+  salesperson    String?
+  commission     Float?        @default(0)
   remark         String?
   status         String        @default("PAID")
   companyId      Int

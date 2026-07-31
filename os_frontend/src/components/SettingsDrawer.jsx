@@ -90,7 +90,13 @@ export function SettingsDrawer({ isOpen, onClose }) {
   const isLedgerRoute = location.pathname.includes('/party-ledger/');
   const isBarcodeRoute = location.pathname.includes('/barcode');
   const isStockPriceUpdateRoute = location.pathname.includes('/stock-price-update') || location.pathname.includes('/items_quantity_report');
-  const isCustomerInvoiceCreation = location.pathname.includes('/customer-invoice-creation') || location.pathname.includes('/create_invoices/company_purchase') || location.pathname.includes('/customer-challan-creation') || location.pathname.includes('/sales-invoice');
+  const isCustomerInvoiceCreation = location.pathname.includes('/customer-invoice-creation') || 
+                                    location.pathname.includes('/create_invoices/company_purchase') || 
+                                    location.pathname.includes('/customer-challan-creation') || 
+                                    location.pathname.includes('/sales-invoice') ||
+                                    location.pathname.includes('/sales-order-invoice') ||
+                                    location.pathname.includes('/sales-return-invoice') ||
+                                    location.pathname.includes('/quotation-invoice');
   const isInvoiceRoute = location.pathname.includes('/create_invoices/') || 
                          location.pathname.includes('/quotation-invoice') || 
                          location.pathname.includes('/stock-adjustment-invoice');
@@ -120,13 +126,14 @@ export function SettingsDrawer({ isOpen, onClose }) {
                <ToggleSetting label="Show Purchase Price" checked={settings.showPurchasePrice} onChange={() => toggleSetting('showPurchasePrice')} />
                <ToggleSetting label="Show Discount 1" checked={settings.showDiscount} onChange={() => toggleSetting('showDiscount')} />
                <ToggleSetting label="Show Discount 2" checked={settings.showDiscount2} onChange={() => toggleSetting('showDiscount2')} />
-               <ToggleSetting label="Hide Total Discount" checked={settings.hideTotalDiscount} onChange={() => toggleSetting('hideTotalDiscount')} />
-               <ToggleSetting label="Hide Fright Charge" checked={settings.hideFreightCharge} onChange={() => toggleSetting('hideFreightCharge')} />
+               <ToggleSetting label="Show Total Discount" checked={!settings.hideTotalDiscount} onChange={() => toggleSetting('hideTotalDiscount')} />
+               <ToggleSetting label="Show Fright Charge" checked={!settings.hideFreightCharge} onChange={() => toggleSetting('hideFreightCharge')} />
                <ToggleSetting label="P.QTY" checked={settings.primaryOpeningQty} onChange={() => toggleSetting('primaryOpeningQty')} />
                <ToggleSetting label="P.Unit" checked={settings.pUnit} onChange={() => toggleSetting('pUnit')} />
                <ToggleSetting label="S.QTY" checked={settings.secOpeningQty} onChange={() => toggleSetting('secOpeningQty')} />
                <ToggleSetting label="S.Unit" checked={settings.sUnit} onChange={() => toggleSetting('sUnit')} />
-               <ToggleSetting label="Show Warning" checked={settings.showWarning} onChange={() => toggleSetting('showWarning')} />
+               <ToggleSetting label="Show Price Warning" checked={settings.showPriceWarning} onChange={() => toggleSetting('showPriceWarning')} />
+
                <ToggleSetting label="Negative Stock Lock" checked={settings.negativeStockLock} onChange={() => toggleSetting('negativeStockLock')} />
                <ToggleSetting label="Use Product Code" checked={settings.useProductCode} onChange={() => toggleSetting('useProductCode')} />
                <ToggleSetting label="Manual Qty" checked={settings.manualQty} onChange={() => toggleSetting('manualQty')} />
@@ -136,6 +143,8 @@ export function SettingsDrawer({ isOpen, onClose }) {
                <ToggleSetting label="Customer-wise Rate" checked={settings.customerWiseRate} onChange={() => toggleSetting('customerWiseRate')} />
                <ToggleSetting label="Show IMEI" checked={settings.showIMEI} onChange={() => toggleSetting('showIMEI')} />
                <ToggleSetting label="Show Free" checked={settings.showFreeQty} onChange={() => toggleSetting('showFreeQty')} />
+               <ToggleSetting label="Show Offers" checked={settings.showOffers} onChange={() => toggleSetting('showOffers')} />
+               <ToggleSetting label="Show Loyalty Points" checked={settings.showLoyaltyPoints} onChange={() => toggleSetting('showLoyaltyPoints')} />
                <ToggleSetting label="Manage Variants" checked={settings.manageVariants} onChange={() => {
                  toggleSetting('manageVariants');
                  if (!settings.manageVariants) {
@@ -144,6 +153,7 @@ export function SettingsDrawer({ isOpen, onClose }) {
                    setShowVariantsModal(false);
                  }
                }} />
+               <ToggleSetting label="Quantity Calculator" checked={settings.quantityCalculator} onChange={() => toggleSetting('quantityCalculator')} />
             </div>
             
             {/* Select Inputs at bottom of dropdown */}
@@ -157,14 +167,7 @@ export function SettingsDrawer({ isOpen, onClose }) {
                 </select>
               </div>
 
-              <div>
-                <label className="block text-white text-[11px] font-bold mb-1">Discount Type</label>
-                <select className="w-full bg-white text-gray-800 text-[12px] rounded-[3px] px-2 py-1 outline-none" value={settings.discountType || 'Both'} onChange={(e) => updateSetting('discountType', e.target.value)}>
-                  <option value="Both">Both</option>
-                  <option value="Percentage">Percentage</option>
-                  <option value="Amount">Amount</option>
-                </select>
-              </div>
+
 
               <div>
                 <label className="block text-white text-[11px] font-bold mb-1">Voucher Head</label>
@@ -334,6 +337,7 @@ export function SettingsDrawer({ isOpen, onClose }) {
                   setShowVariantsModal(false);
                 }
               }} />
+              <ToggleSetting label="Quantity Calculator" checked={settings.quantityCalculator} onChange={() => toggleSetting('quantityCalculator')} />
             </div>
 
             {/* Select and Input Fields */}
@@ -347,14 +351,7 @@ export function SettingsDrawer({ isOpen, onClose }) {
                 </select>
               </div>
 
-              <div>
-                <label className="block text-white text-[12.5px] font-bold mb-1">Discount Type</label>
-                <select className="w-full bg-white text-gray-800 text-[13px] rounded-[3px] px-2 py-1.5 outline-none focus:ring-2 focus:ring-[#4F46E5]/50" value={settings.discountType || 'Both'} onChange={(e) => updateSetting('discountType', e.target.value)}>
-                  <option value="Both">Both</option>
-                  <option value="Percentage">Percentage</option>
-                  <option value="Amount">Amount</option>
-                </select>
-              </div>
+
 
               <div>
                 <label className="block text-white text-[12.5px] font-bold mb-1">Voucher Head</label>
@@ -806,6 +803,11 @@ export function SettingsDrawer({ isOpen, onClose }) {
               label="Interest on Invoices" 
               checked={settings?.interestOnInvoices} 
               onChange={() => toggleSetting('interestOnInvoices')} 
+            />
+            <ToggleSetting 
+              label="Variants & IMEI" 
+              checked={settings?.showVariantsImei} 
+              onChange={() => toggleSetting('showVariantsImei')} 
             />
           </div>
 

@@ -95,6 +95,13 @@ export function SalesInvoice() {
   const [customerInput, setCustomerInput] = useState("");
   const [remark, setRemark] = useState("");
   const [customerStats, setCustomerStats] = useState(null);
+
+  // Offers & Loyalty Points State
+  const [activeOffers, setActiveOffers] = useState([]);
+  const [selectedOffer, setSelectedOffer] = useState(null);
+  const [customerPoints, setCustomerPoints] = useState(0);
+  const [redeemedPoints, setRedeemedPoints] = useState(0);
+  const [useEarnedPoints, setUseEarnedPoints] = useState(false);
   
   const [isCustomerDropdownOpen, setIsCustomerDropdownOpen] = useState(false);
   const customerDropdownRef = useRef(null);
@@ -135,10 +142,28 @@ export function SalesInvoice() {
           console.error('Failed to fetch stats', err);
           setCustomerStats(null);
         });
+      const c = customers.find(x => String(x.id) === String(selectedCustomerId));
+      if (c) setCustomerPoints(c.loyaltyPoints || 0);
     } else {
       setCustomerStats(null);
+      setCustomerPoints(0);
     }
-  }, [selectedCustomerId]);
+    setRedeemedPoints(0);
+    setUseEarnedPoints(false);
+    setSelectedOffer(null);
+  }, [selectedCustomerId, customers]);
+
+  useEffect(() => {
+    if (settings?.showOffers) {
+      apiClient.get('/offers')
+        .then(res => {
+          if (res.data && res.data.data) {
+            setActiveOffers(res.data.data.filter(o => o.status === 'ACTIVE'));
+          }
+        })
+        .catch(err => console.error('Failed to fetch offers', err));
+    }
+  }, [settings?.showOffers]);
 
   useEffect(() => {
     fetchData();
@@ -460,7 +485,43 @@ export function SalesInvoice() {
   
   const appliedTcsPercent = parseFloat(manualTcsPercent) || 0;
   const calculatedTcsAmt = manualTcsAmt !== '' ? parseFloat(manualTcsAmt) : (tempFinalAmount * appliedTcsPercent) / 100;
-  const finalCalculatedAmount = tempFinalAmount + calculatedTcsAmt;
+
+  // Offer & Loyalty Calculations
+  let offerDiscountAmount = 0;
+  if (selectedOffer && settings?.showOffers) {
+    let applicableItems = [];
+    if (selectedOffer.target === 'ENTIRE CART') {
+      applicableItems = calculatedRows.filter(r => r.productId && r.qty > 0);
+    } else if (selectedOffer.target && selectedOffer.target.startsWith('CATEGORY: ')) {
+      const cat = selectedOffer.target.replace('CATEGORY: ', '').trim().toLowerCase();
+      applicableItems = calculatedRows.filter(r => r.productId && r.qty > 0 && products.find(p => p.id === Number(r.productId))?.category?.toLowerCase() === cat);
+    } else if (selectedOffer.target && selectedOffer.target.startsWith('ITEM: ')) {
+      const pName = selectedOffer.target.replace('ITEM: ', '').trim().toLowerCase();
+      applicableItems = calculatedRows.filter(r => r.productId && r.qty > 0 && products.find(p => p.id === Number(r.productId))?.name?.toLowerCase() === pName);
+    }
+    const applicableTotal = applicableItems.reduce((acc, item) => acc + item.amount, 0);
+    if (selectedOffer.type === 'FLAT' || selectedOffer.discountType === 'Flat') {
+      offerDiscountAmount = Math.min(applicableTotal, parseFloat(selectedOffer.discountValue) || 0);
+    } else if (selectedOffer.type === 'PERCENTAGE' || selectedOffer.discountType === 'Percentage') {
+      offerDiscountAmount = applicableTotal * ((parseFloat(selectedOffer.discountValue) || 0) / 100);
+    } else if (selectedOffer.type === 'BOGO' || selectedOffer.offerType === 'Buy 1 Get 1') {
+      const buyQty = selectedOffer.buyQty || 1;
+      const getQty = selectedOffer.getQty || 1;
+      applicableItems.forEach(item => {
+        const sets = Math.floor(item.qty / (buyQty + getQty));
+        offerDiscountAmount += sets * getQty * item.price;
+      });
+    }
+  }
+
+  const totalEarnedPoints = calculatedRows.reduce((acc, item) => {
+    const product = products.find(p => p.id === Number(item.productId));
+    const creditPrice = product?.creditSalePrice || product?.price || item.price;
+    return acc + (Number(creditPrice || 0) * (item.qty || 0));
+  }, 0);
+
+  const effectiveRedeemed = (settings?.showLoyaltyPoints ? redeemedPoints : 0) + (settings?.showLoyaltyPoints && useEarnedPoints ? totalEarnedPoints : 0);
+  const finalCalculatedAmount = Math.max(0, tempFinalAmount + calculatedTcsAmt - offerDiscountAmount - effectiveRedeemed);
 
   const allColumnIds = [
     'sno', 'productCode', 'brand', 'product', 'batch', 'qty', 'primaryOpeningQty', 'pUnit', 'secOpeningQty', 'sUnit', 
@@ -563,6 +624,9 @@ export function SalesInvoice() {
         sgst: Number(r.sgst) || 0,
         igst: Number(r.igst) || 0
       })),
+      offerId: selectedOffer ? selectedOffer.id : null,
+      redeemedPoints: effectiveRedeemed,
+      loyaltyDiscountValue: offerDiscountAmount + effectiveRedeemed,
       paymentDetails: paymentDetails || []
     };
 
@@ -647,7 +711,10 @@ export function SalesInvoice() {
         cgst: Number(r.cgst) || 0,
         sgst: Number(r.sgst) || 0,
         igst: Number(r.igst) || 0
-      }))
+      })),
+      offerId: selectedOffer ? selectedOffer.id : null,
+      redeemedPoints: effectiveRedeemed,
+      loyaltyDiscountValue: offerDiscountAmount + effectiveRedeemed
     };
 
     try {
@@ -1356,9 +1423,76 @@ export function SalesInvoice() {
                 </div>
               </div>
 
+             {/* Offers Section */}
+             {settings?.showOffers && activeOffers.length > 0 && (
+               <div className="flex justify-between items-center mt-1">
+                 <span className="text-[13px] font-bold text-gray-800">Offer:</span>
+                 <div className="w-[200px] flex flex-col gap-1">
+                   <select
+                     value={selectedOffer ? String(selectedOffer.id) : ''}
+                     onChange={(e) => {
+                       const found = activeOffers.find(o => String(o.id) === e.target.value);
+                       setSelectedOffer(found || null);
+                     }}
+                     className="w-full min-w-0 border border-purple-300 bg-purple-50 rounded-[3px] px-2 py-1 text-[12px] outline-none text-purple-800 font-bold"
+                   >
+                     <option value="">-- Select Offer --</option>
+                     {activeOffers.map(o => (
+                       <option key={o.id} value={String(o.id)}>{o.name || o.title || `Offer #${o.id}`}</option>
+                     ))}
+                   </select>
+                   {selectedOffer && offerDiscountAmount > 0 && (
+                     <div className="text-[11px] text-purple-700 font-bold text-right">
+                       Offer Discount: -{formatAmount(offerDiscountAmount)}
+                     </div>
+                   )}
+                 </div>
+               </div>
+             )}
+
+             {/* Loyalty Points Section */}
+             {settings?.showLoyaltyPoints && selectedCustomerId && (
+               <div className="flex justify-between items-start mt-1">
+                 <span className="text-[13px] font-bold text-gray-800">Loyalty Points:</span>
+                 <div className="w-[200px] flex flex-col gap-1.5">
+                   <div className="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-[3px] px-2 py-1">
+                     <span className="text-[11px] text-amber-700 font-bold">Available:</span>
+                     <span className="text-[13px] text-amber-800 font-bold">{customerPoints} pts</span>
+                   </div>
+                   <div className="flex items-center gap-1">
+                     <span className="text-[11px] font-bold text-gray-600 whitespace-nowrap">Redeem:</span>
+                     <input
+                       type="number"
+                       value={redeemedPoints || ''}
+                       onChange={(e) => {
+                         const val = Math.max(0, Math.min(customerPoints, Number(e.target.value) || 0));
+                         setRedeemedPoints(val);
+                       }}
+                       placeholder="0"
+                       className="flex-1 min-w-0 border border-amber-300 bg-amber-50 rounded-[3px] px-2 py-1 text-[12px] outline-none text-right text-amber-800 font-bold"
+                     />
+                   </div>
+                   <label className="flex items-center gap-1.5 cursor-pointer">
+                     <input
+                       type="checkbox"
+                       checked={useEarnedPoints}
+                       onChange={(e) => setUseEarnedPoints(e.target.checked)}
+                       className="w-3.5 h-3.5 accent-amber-500"
+                     />
+                     <span className="text-[11px] text-gray-700 font-medium">Use earned pts ({totalEarnedPoints.toFixed(0)})</span>
+                   </label>
+                   {effectiveRedeemed > 0 && (
+                     <div className="text-[11px] text-amber-700 font-bold text-right">
+                       Points Disc: -{formatAmount(effectiveRedeemed)}
+                     </div>
+                   )}
+                 </div>
+               </div>
+             )}
+
              <div className="flex items-center justify-between mt-1">
                <span className="text-[13px] font-bold text-gray-800">Final Amount:</span>
-               <div className="w-[200px] bg-[#e9ecef] min-w-0 border border-gray-300 rounded-[3px] px-3 py-1 text-[14px] text-[#28a745] font-bold text-right shadow-sm border-[#28a745]">
+               <div className="w-[200px] bg-[#e9ecef] min-w-0 border border-[#28a745] rounded-[3px] px-3 py-1 text-[14px] text-[#28a745] font-bold text-right shadow-sm">
                  {formatAmount(finalCalculatedAmount)}
                </div>
              </div>

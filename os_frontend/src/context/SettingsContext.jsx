@@ -27,7 +27,10 @@ export function SettingsProvider({ children }) {
       showPurchaseOrder: true,
       showSalesOrder: false,
       showSKU: false,
+      showVariantsImei: true,
       currency: 'INR',
+      showOffers: false,
+      showLoyaltyPoints: false,
       ...parsed
     };
   });
@@ -48,10 +51,10 @@ export function SettingsProvider({ children }) {
 
   const toggleSetting = async (key) => {
     const newValue = !settings[key];
-    setSettings(prev => ({
-      ...prev,
-      [key]: newValue
-    }));
+    const newSettings = { ...settings, [key]: newValue };
+    setSettings(newSettings);
+    localStorage.setItem('sidebar_settings_v3', JSON.stringify(newSettings));
+    
     // Sync to backend
     try {
       await apiClient.put('/settings', { [key]: newValue });
@@ -61,10 +64,10 @@ export function SettingsProvider({ children }) {
   };
 
   const updateSetting = async (key, value) => {
-    setSettings(prev => ({
-      ...prev,
-      [key]: value
-    }));
+    const newSettings = { ...settings, [key]: value };
+    setSettings(newSettings);
+    localStorage.setItem('sidebar_settings_v3', JSON.stringify(newSettings));
+    
     // Sync to backend
     try {
       await apiClient.put('/settings', { [key]: value });

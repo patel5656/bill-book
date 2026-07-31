@@ -53,8 +53,8 @@ i18n
     resources,
     fallbackLng: 'en',
     detection: {
-      order: ['localStorage', 'cookie', 'htmlTag', 'navigator'],
-      caches: ['localStorage', 'cookie']
+      order: ['navigator'],
+      caches: []
     },
     interpolation: {
       escapeValue: false // react already safes from xss

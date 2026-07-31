@@ -103,15 +103,6 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { SettingsProvider } from './context/SettingsContext';
 
 function App() {
-  useEffect(() => {
-    const savedLang = localStorage.getItem('i18nextLng') || 'en';
-    const lang = savedLang.substring(0, 2);
-    if (lang !== 'en') {
-      document.cookie = `googtrans=/en/${lang}; path=/`;
-      document.cookie = `googtrans=/en/${lang}; path=/; domain=${window.location.hostname}`;
-    }
-  }, []);
-
   return (
     <SettingsProvider>
       <Router>

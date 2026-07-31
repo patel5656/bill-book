@@ -29,7 +29,9 @@ exports.createInvoice = async (req, res) => {
     totalDiscount, freightCharges, totalAmount, 
     totalGstAmount, totalCgst, totalSgst, totalIgst,
     tcsAmount,
-    items 
+    items,
+    salesperson,
+    commission
   } = req.body;
 
   if (!Array.isArray(items) || items.length === 0) {
@@ -112,6 +114,8 @@ exports.createInvoice = async (req, res) => {
           totalIgst: parseFloat(totalIgst) || 0,
           tcsAmount: parseFloat(tcsAmount) || 0,
           paymentMode: paymentMode || 'Cash',
+          salesperson: salesperson || null,
+          commission: parseFloat(commission) || 0,
           remark: remark || '',
           companyId,
           customerId: parseInt(customerId, 10),

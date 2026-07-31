@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { syncGoogleTranslate } from '../utils/language';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   CheckCircle,
@@ -38,10 +39,18 @@ export function LandingPage() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { i18n, t } = useTranslation();
 
+  useEffect(() => {
+    const savedLang = localStorage.getItem('website_lang') || 'en';
+    if (i18n.language !== savedLang) {
+      i18n.changeLanguage(savedLang);
+    }
+    syncGoogleTranslate(savedLang);
+  }, [i18n]);
+
   const changeLanguage = (e) => {
     const lang = e.target.value;
     i18n.changeLanguage(lang);
-    localStorage.setItem('i18nextLng', lang);
+    localStorage.setItem('website_lang', lang);
     
     if (lang === 'en') {
       document.cookie = "googtrans=/en/en; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC;";

@@ -39,7 +39,7 @@ export function TopNavbar({ toggleSidebar, isOpen }) {
   const changeLanguage = (e) => {
     const lang = e.target.value;
     i18n.changeLanguage(lang);
-    localStorage.setItem('i18nextLng', lang);
+    localStorage.setItem('app_lang', lang);
     
     if (lang === 'en') {
       document.cookie = "googtrans=/en/en; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
@@ -129,7 +129,9 @@ export function TopNavbar({ toggleSidebar, isOpen }) {
     '/admin/items_quantity_report/1',
     '/admin/view_deleted_entry',
     '/admin/notification-permission',
-    '/tools/hard-refresh'
+    '/tools/hard-refresh',
+    '/admin/invoice-details/company_purchase_order',
+    '/admin/invoice-details/customer_sale_order'
   ];
 
   const handleSettingsClick = () => {

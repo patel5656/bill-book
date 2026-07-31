@@ -181,7 +181,15 @@ export function ItemQuantityReport() {
                   <div className="bg-[#e9ecef] px-4 py-2 flex justify-between items-center">
                     <span className={`${badgeColor} text-white text-[11px] font-bold px-3 py-1 rounded-[12px] uppercase`}>{displayType}</span>
                     <button 
-                      onClick={() => navigate(isPurchase ? `/admin/create_invoices/company_purchase` : `/admin/sales-invoice`)} 
+                      onClick={() => {
+                        const invoiceId = trx.invoiceId;
+                        let targetPath = '';
+                        if (trx.type === 'PURCHASE') targetPath = `/admin/create_invoices/company_purchase?id=${invoiceId}`;
+                        else if (trx.type === 'PURCHASE_RETURN') targetPath = `/admin/create_invoices/company_purchase_return?id=${invoiceId}`;
+                        else if (trx.type === 'SALES_RETURN') targetPath = `/admin/sales-return-invoice?id=${invoiceId}`;
+                        else targetPath = `/admin/sales-invoice?id=${invoiceId}`;
+                        navigate(targetPath);
+                      }}
                       className="bg-[#343a40] hover:bg-[#23272b] text-white text-[12px] font-bold px-4 py-1.5 rounded-[3px] transition-colors"
                     >
                       View Invoice

@@ -200,6 +200,45 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
   const [qtySlabs, setQtySlabs] = useState([]);
   const [slabError, setSlabError] = useState('');
 
+  const handlePrintLabels = () => {
+    if (!barcode) return;
+    const bars = [];
+    for (let i = 0; i < barcode.length; i++) {
+      const code = barcode.charCodeAt(i);
+      const w = (code % 3) + 1;
+      bars.push(w);
+    }
+    const barsHtml = bars.map(w => `<div style="display:inline-block;height:60px;width:${w * 2}px;background:#000;margin:0 1px;"></div>`).join('');
+
+    const printWin = window.open('', '_blank', 'width=400,height=300');
+    printWin.document.write(`
+      <html>
+        <head>
+          <title>Barcode Label - ${name || 'Item'}</title>
+          <style>
+            body { margin: 0; font-family: monospace; }
+            .label { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:16px; page-break-after:always; }
+            .item-name { font-size:13px; font-weight:bold; margin-bottom:6px; }
+            .bars { display:flex; align-items:flex-end; margin-bottom:4px; }
+            .barcode-text { font-size:12px; letter-spacing:4px; }
+            .price { font-size:14px; font-weight:bold; margin-top:6px; }
+            @media print { body { -webkit-print-color-adjust: exact; } }
+          </style>
+        </head>
+        <body>
+          <div class="label">
+            <div class="item-name">${name || ''}</div>
+            <div class="bars">${barsHtml}</div>
+            <div class="barcode-text">${barcode}</div>
+            ${mrp ? `<div class="price">MRP: ₹${mrp}</div>` : ''}
+          </div>
+          <script>window.onload = () => { window.print(); window.close(); }<\/script>
+        </body>
+      </html>
+    `);
+    printWin.document.close();
+  };
+
   useEffect(() => {
     if (isOpen) {
       if (editData) {
@@ -1201,7 +1240,8 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
 
                   <button
                     disabled={!barcode}
-                    className={`mt-6 flex items-center gap-1.5 px-4 py-1.5 rounded-[3px] text-[13px] font-bold transition-colors shadow-sm ${barcode ? 'bg-[#ffc107] hover:bg-[#e0a800] text-gray-900' : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                    onClick={handlePrintLabels}
+                    className={`mt-6 flex items-center gap-1.5 px-4 py-1.5 rounded-[3px] text-[13px] font-bold transition-colors shadow-sm ${barcode ? 'bg-[#ffc107] hover:bg-[#e0a800] text-gray-900 cursor-pointer' : 'bg-gray-200 text-gray-400 cursor-not-allowed'
                       }`}
                   >
                     <Printer className="w-4 h-4" strokeWidth={2.5} /> Print Labels

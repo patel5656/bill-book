@@ -14,9 +14,10 @@ import {
 import { ItemMasterModal } from '../components/ItemMasterModal';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-
+import { useSettings } from '../context/SettingsContext';
 
 export function ItemMaster() {
+  const { settings } = useSettings();
   const navigate = useNavigate();
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editRow, setEditRow] = useState(null);
@@ -334,7 +335,7 @@ export function ItemMaster() {
                   <th className="py-2 px-3 font-medium">Item Name</th>
                   {viewMode === 'boms' && <th className="py-2 px-3 font-medium">BOM Name</th>}
                   {viewMode === 'boms' && <th className="py-2 px-3 font-medium text-center">Components</th>}
-                  <th className="py-2 px-3 font-medium">Variants & IMEI</th>
+                  {settings?.showVariantsImei !== false && <th className="py-2 px-3 font-medium">Variants & IMEI</th>}
                   <th className="py-2 px-3 font-medium">Category</th>
                   <th className="py-2 px-3 font-medium">Brand</th>
                   <th className="py-2 px-3 font-medium">Code/SKU</th>
@@ -375,13 +376,15 @@ export function ItemMaster() {
                         <span className="bg-gray-100 border border-gray-200 px-2 py-0.5 rounded-full text-[11px] font-bold text-gray-700">{bomCount} items</span>
                       </td>
                     )}
-                    <td className="py-2 px-3">
-                      <div className="flex flex-wrap gap-1">
-                        {row.memorySize && <span className="bg-gray-100 border border-gray-200 text-gray-700 text-[10px] px-1.5 py-0.5 rounded-[3px] leading-tight">{row.memorySize}</span>}
-                        {row.colorVariant && <span className="bg-gray-100 border border-gray-200 text-gray-700 text-[10px] px-1.5 py-0.5 rounded-[3px] leading-tight">{row.colorVariant}</span>}
-                        {row.enableImei && <span className="bg-purple-100 border border-purple-200 text-purple-800 text-[10px] px-1.5 py-0.5 rounded-[3px] font-bold leading-tight" title="IMEI Tracking Enabled">IMEI</span>}
-                      </div>
-                    </td>
+                    {settings?.showVariantsImei !== false && (
+                      <td className="py-2 px-3">
+                        <div className="flex flex-wrap gap-1">
+                          {row.memorySize && <span className="bg-gray-100 border border-gray-200 text-gray-700 text-[10px] px-1.5 py-0.5 rounded-[3px] leading-tight">{row.memorySize}</span>}
+                          {row.colorVariant && <span className="bg-gray-100 border border-gray-200 text-gray-700 text-[10px] px-1.5 py-0.5 rounded-[3px] leading-tight">{row.colorVariant}</span>}
+                          {row.enableImei && <span className="bg-purple-100 border border-purple-200 text-purple-800 text-[10px] px-1.5 py-0.5 rounded-[3px] font-bold leading-tight" title="IMEI Tracking Enabled">IMEI</span>}
+                        </div>
+                      </td>
+                    )}
                     <td className="py-2 px-3 text-gray-600">{row.category}</td>
                     <td className="py-2 px-3 text-gray-600 font-medium">{row.brand}</td>
                     <td className="py-2 px-3 text-gray-600">{row.sku}</td>

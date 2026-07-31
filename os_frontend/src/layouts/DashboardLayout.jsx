@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { syncGoogleTranslate } from '../utils/language';
 import { Sidebar } from '../components/Sidebar';
 import { TopNavbar } from '../components/TopNavbar';
 import { FooterShortcuts } from '../components/FooterShortcuts';
@@ -41,6 +43,15 @@ export function DashboardLayout({ children }) {
   const location = useLocation();
   const navigate = useNavigate();
   const hoverTimerRef = useRef(null);
+  const { i18n } = useTranslation();
+
+  useEffect(() => {
+    const savedLang = localStorage.getItem('app_lang') || 'en';
+    if (i18n.language !== savedLang) {
+      i18n.changeLanguage(savedLang);
+    }
+    syncGoogleTranslate(savedLang);
+  }, [i18n]);
 
   useGlobalShortcuts();
 

@@ -83,30 +83,22 @@ export function VoucherMaster() {
 
   return (
     <div className="bg-[#f4f6f9] min-h-[calc(100vh-45px)] flex flex-col p-3 relative">
-      <div className="bg-white rounded shadow-sm border border-gray-200 flex-1 flex flex-col overflow-hidden">
+      <div className="bg-white rounded-[3px] shadow-sm border border-gray-200 flex-1 flex flex-col overflow-hidden">
         
         {/* Header */}
-        <div className="bg-[#4F46E5] px-4 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h2 className="text-white text-[16px] font-medium tracking-wide">Voucher Details</h2>
-          
-          <div className="flex flex-wrap items-center gap-2">
-            <button 
-              onClick={fetchVouchers}
-              className="flex items-center gap-1.5 bg-[#ffc107] hover:bg-[#e0a800] text-gray-900 px-3 py-1.5 rounded-[3px] text-[13px] font-bold transition-colors shadow-sm"
-            >
-              <RefreshCw className="w-4 h-4" />
-              Sync
-            </button>
+        <div className="bg-[#4F46E5] px-4 py-2 flex items-center justify-between">
+          <h2 className="text-white text-[15px] font-medium tracking-wide">Voucher Details</h2>
+          <div className="flex items-center gap-2">
             <button 
               onClick={() => { setEditRow(null); setIsModalOpen(true); }}
-              className="flex items-center gap-1 bg-[#28a745] hover:bg-[#218838] text-white px-3 py-1.5 rounded-[3px] text-[13px] font-bold transition-colors shadow-sm"
+              className="flex items-center gap-1.5 bg-[#28a745] hover:bg-[#218838] text-white px-3 py-1.5 rounded-[3px] text-[13px] font-bold transition-colors shadow-sm"
             >
               <Plus className="w-4 h-4" strokeWidth={3} />
               Create New
             </button>
             <button 
               onClick={() => navigate('/dashboard')}
-              className="bg-[#dc3545] hover:bg-[#c82333] text-white p-1 rounded-[3px] transition-colors shadow-sm"
+              className="bg-[#dc3545] hover:opacity-90 text-white p-1 rounded-[3px] shadow-sm transition-opacity"
             >
               <X className="w-5 h-5 font-bold" strokeWidth={3} />
             </button>
@@ -114,15 +106,15 @@ export function VoucherMaster() {
         </div>
 
         {/* Filter Bar */}
-        <div className="p-3 bg-white border-b border-gray-200">
-          <div className="flex items-center w-full max-w-[600px]">
-            <div className="flex items-center bg-white min-w-0 border border-gray-300 border-r-0 rounded-l-[3px] px-3 py-2 text-blue-500">
+        <div className="p-3 bg-white border-b border-gray-200 flex justify-center sm:justify-start">
+          <div className="flex items-center w-full">
+            <div className="flex items-center bg-white border border-gray-300 border-r-0 rounded-l-[3px] px-3 py-1.5 text-[#007bff]">
               <FilterIcon className="w-4 h-4" />
             </div>
             <select 
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
-              className="min-w-[140px] border border-gray-300 border-l-0 px-3 py-2 text-[13px] outline-none bg-white text-gray-600 cursor-pointer"
+              className="min-w-[140px] border border-gray-300 border-l-0 px-3 py-1.5 text-[13px] outline-none bg-white text-gray-700 cursor-pointer"
             >
               <option value="Voucher Type">Voucher Type</option>
               <option value="Voucher Id">Voucher Id</option>
@@ -132,49 +124,51 @@ export function VoucherMaster() {
               type="text" 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={`Search for ${searchFilter}`} 
-              className="flex-1 min-w-0 border border-gray-300 border-l-0 rounded-r-[3px] px-3 py-2 text-[13px] outline-none bg-white text-gray-800 placeholder-gray-400"
+              placeholder="Search for..." 
+              className="flex-1 min-w-0 border border-gray-300 border-l-0 rounded-r-[3px] px-3 py-1.5 text-[13px] outline-none bg-white text-gray-800 placeholder-gray-400"
             />
           </div>
         </div>
 
         {/* Data Table */}
         <div className="flex-1 overflow-auto bg-white p-4">
-          {filteredRows.length === 0 ? (
-            <div className="text-center text-gray-500 py-8">No vouchers found.</div>
-          ) : (
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-gray-50 border-y border-gray-200 text-gray-600 text-[13px]">
-                  <th className="py-2.5 px-3 font-medium">#</th>
-                  <th className="py-2.5 px-3 font-medium">Voucher Type</th>
-                  <th className="py-2.5 px-3 font-medium">Voucher Head</th>
-                  <th className="py-2.5 px-3 font-medium">Voucher Id</th>
-                  <th className="py-2.5 px-3 font-medium text-right">Actions</th>
+          <table className="w-full text-left border border-gray-200">
+            <thead>
+              <tr className="bg-white border-b border-gray-200 text-gray-600 text-[12px]">
+                <th className="border-r border-gray-200 w-[50px]"><HeaderCell text="#" /></th>
+                <th className="border-r border-gray-200 w-[45%]"><HeaderCell text="Voucher Type" /></th>
+                <th className="border-r border-gray-200 w-[25%]"><HeaderCell text="Voucher Head" /></th>
+                <th className="border-r border-gray-200 w-[15%]"><HeaderCell text="Voucher Id" /></th>
+                <th className="border-r border-gray-200 w-[100px]"><HeaderCell text="Action" /></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredRows.length === 0 ? (
+                <tr>
+                  <td colSpan="5" className="text-center text-gray-500 py-8 border-t border-gray-200">No vouchers found.</td>
                 </tr>
-              </thead>
-              <tbody>
-                {filteredRows.map((row, idx) => (
-                  <tr key={row.id} className="border-b border-gray-100 hover:bg-gray-50 text-[13px] transition-colors">
-                    <td className="py-2.5 px-3 text-gray-500">{idx + 1}</td>
-                    <td className="py-2.5 px-3 font-bold text-[#4F46E5]">{row.type}</td>
-                    <td className="py-2.5 px-3 text-gray-700">{row.head}</td>
-                    <td className="py-2.5 px-3 font-mono text-gray-500">{row.voucherId}</td>
-                    <td className="py-2.5 px-3 text-right">
-                      <div className="flex items-center justify-end gap-0">
-                        <button onClick={() => handleEdit(row)} className="bg-[#4F46E5] hover:bg-[#4338ca] text-white px-2 py-1.5 rounded-l-[3px] transition-colors shadow-sm">
+              ) : (
+                filteredRows.map((row, idx) => (
+                  <tr key={row.id} className="border-b border-gray-200 hover:bg-gray-100 text-[13px] transition-colors">
+                    <td className="py-2 px-3 text-gray-700 border-r border-gray-200">{idx + 1}</td>
+                    <td className="py-2 px-3 text-gray-700 border-r border-gray-200">{row.type}</td>
+                    <td className="py-2 px-3 text-gray-700 border-r border-gray-200">{row.head || ''}</td>
+                    <td className="py-2 px-3 text-gray-700 border-r border-gray-200">{row.voucherId}</td>
+                    <td className="py-2 px-3 border-r border-gray-200">
+                      <div className="flex items-center justify-start gap-1">
+                        <button onClick={() => handleEdit(row)} className="bg-[#17a2b8] hover:bg-[#138496] text-white p-1 rounded-[3px] transition-colors shadow-sm">
                           <Edit className="w-4 h-4" />
                         </button>
-                        <button onClick={() => handleDelete(row.id)} className="bg-[#dc3545] hover:bg-[#c82333] text-white px-2 py-1.5 rounded-r-[3px] transition-colors shadow-sm">
+                        <button onClick={() => handleDelete(row.id)} className="bg-[#dc3545] hover:bg-[#c82333] text-white p-1 rounded-[3px] transition-colors shadow-sm">
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
 
       </div>
@@ -191,7 +185,7 @@ export function VoucherMaster() {
 
 const HeaderCell = ({ text }) => (
   <div className="py-2 px-3 flex items-center justify-between cursor-pointer group hover:bg-gray-50">
-    <span className="text-[11px] font-bold text-gray-500 group-hover:text-gray-700">{text}</span>
+    <span className="text-[12px] font-medium text-gray-500 group-hover:text-gray-700">{text}</span>
     <ChevronsUpDown className="w-3.5 h-3.5 text-gray-300 group-hover:text-gray-500" />
   </div>
 );

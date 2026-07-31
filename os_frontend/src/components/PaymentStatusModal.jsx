@@ -37,6 +37,32 @@ export function PaymentStatusModal({ isOpen, onClose, totalAmount = 0, dueAmount
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    if (!salesPerson || !salesPerson.trim()) {
+      setCommission('0.00');
+      return;
+    }
+    const foundEmp = salesPersons.find(
+      sp => (sp.name || sp.employeeName || '').trim().toLowerCase() === salesPerson.trim().toLowerCase()
+    );
+    if (foundEmp) {
+      const val = parseFloat(foundEmp.commission) || parseFloat(foundEmp.totalSaleCommission) || parseFloat(foundEmp.specialCommission) || 0;
+      const currentAmt = parseFloat(dueAmount || totalAmount || 0);
+      
+      let calc = 0;
+      if (val >= 100) {
+        // If commission in Employee Master is 100 or higher (e.g. 100, 500, 2000), treat as fixed rupee commission
+        calc = val;
+      } else if (val > 0) {
+        // If commission is less than 100 (e.g. 5%, 10%), calculate percentage of bill amount
+        calc = (currentAmt * val) / 100;
+      } else {
+        calc = 0;
+      }
+      setCommission(calc.toFixed(2));
+    }
+  }, [salesPerson, salesPersons, dueAmount, totalAmount]);
+
   const fetchBanks = async () => {
     try {
       const res = await apiClient.get('/banks');
@@ -329,29 +355,38 @@ export function PaymentStatusModal({ isOpen, onClose, totalAmount = 0, dueAmount
             <div className="mt-4">
               <div className="flex justify-between items-center mb-1">
                 <label className="text-[14px] font-bold text-gray-800">Sales Person</label>
-                <label className="text-[14px] font-bold text-gray-800">Commission :{commission || '3.46'}</label>
+                <div className="flex items-center gap-1">
+                  <span className="text-[14px] font-bold text-gray-800">Commission :</span>
+                  <input 
+                    type="text"
+                    value={commission}
+                    onChange={(e) => setCommission(e.target.value)}
+                    className="w-[90px] border border-gray-300 rounded-[3px] px-1.5 py-0.5 text-[13px] text-right font-bold text-gray-800 outline-none bg-white shadow-sm"
+                  />
+                </div>
               </div>
               <div className="relative">
                 <input 
                   list="sales-person-list"
                   type="text"
                   value={salesPerson}
-                  onChange={(e) => {
-                    setSalesPerson(e.target.value);
-                    if (!commission) setCommission('3.46');
-                  }}
+                  onChange={(e) => setSalesPerson(e.target.value)}
+                  placeholder="Select Sales Person"
                   className="w-full border border-gray-300 rounded-[3px] px-2 py-1.5 text-[13px] outline-none text-gray-700 bg-white shadow-sm pr-16"
                 />
                 {salesPerson && (
                   <X 
                     className="absolute right-7 top-[7px] w-4 h-4 text-gray-400 cursor-pointer hover:text-gray-600" 
-                    onClick={() => setSalesPerson('')} 
+                    onClick={() => {
+                      setSalesPerson('');
+                      setCommission('0.00');
+                    }} 
                   />
                 )}
                 <ChevronDown className="absolute right-2 top-[7px] w-4 h-4 text-gray-400 pointer-events-none" />
                 <datalist id="sales-person-list">
                   {salesPersons.map(sp => (
-                    <option key={sp.id} value={sp.name} />
+                    <option key={sp.id} value={sp.name || sp.employeeName} />
                   ))}
                 </datalist>
               </div>
