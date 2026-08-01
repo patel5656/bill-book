@@ -811,16 +811,28 @@ export function LandingPage() {
                 <li className="flex items-start gap-3">
                   <MapPin className="w-5 h-5 text-[#4F46E5] flex-shrink-0 mt-0.5" />
                   <span className="text-slate-400 text-sm leading-relaxed">
-                    123 Business Avenue, Tech Park,<br />New Delhi, India 110001
+                    NO. , OPP GRAM PANCHAYAT, SH 31, BELAGAVI, KARNATAKA, INDIA, 591220
                   </span>
                 </li>
                 <li className="flex items-center gap-3">
                   <Phone className="w-5 h-5 text-[#4F46E5] flex-shrink-0" />
-                  <span className="text-slate-400 text-sm">+91 98765 43210</span>
+                  <span className="text-slate-400 text-sm">9845972853</span>
                 </li>
                 <li className="flex items-center gap-3">
                   <Mail className="w-5 h-5 text-[#4F46E5] flex-shrink-0" />
-                  <span className="text-slate-400 text-sm">support@osbooks.com</span>
+                  <span className="text-slate-400 text-sm">swayamsoftwaretarget@gmail.com</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <span className="w-5 h-5 flex-shrink-0 mt-0.5 text-center text-[#4F46E5] font-bold text-xs">GST</span>
+                  <span className="text-slate-400 text-sm leading-relaxed">
+                    29DCDPP7499L2ZH
+                  </span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <span className="w-5 h-5 flex-shrink-0 mt-0.5 text-center text-[#4F46E5] font-bold text-xs">KEY</span>
+                  <span className="text-slate-400 text-sm leading-relaxed">
+                    pass BILL3: 1
+                  </span>
                 </li>
               </ul>
             </div>

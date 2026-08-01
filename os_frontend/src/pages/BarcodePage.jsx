@@ -197,18 +197,27 @@ export function BarcodePage() {
   const canvasHeight = Math.round(parsedHeight * 6);
 
   const addElement = (type) => {
+    let currentElements = [...elements];
+    // Automatically remove the opposite code type to prevent user confusion (having both a QR and Barcode)
+    if (type === 'barcode') {
+      currentElements = currentElements.filter(el => el.type !== 'qrcode');
+    } else if (type === 'qrcode') {
+      currentElements = currentElements.filter(el => el.type !== 'barcode');
+    }
+
+    const offset = (currentElements.length * 15) % 150;
     const newEl = {
       id: Date.now().toString(),
       type,
-      x: 40,
-      y: 40,
+      x: 40 + offset,
+      y: 40 + offset,
       width: type === 'barcode' ? 140 : type === 'qrcode' ? 60 : type === 'image' ? 60 : type === 'circle' ? 40 : type === 'line' ? 120 : 80,
       height: type === 'barcode' ? 45 : type === 'qrcode' ? 60 : type === 'image' ? 60 : type === 'circle' ? 40 : type === 'line' ? 2 : 25,
       text: type === 'text' ? 'Sample Text' : type === 'barcode' ? '12345678' : type === 'qrcode' ? 'https://google.com' : type === 'image' ? 'Image' : '',
       fontSize: 12,
       field: type === 'text' ? 'Static Text' : undefined
     };
-    setElements([...elements, newEl]);
+    setElements([...currentElements, newEl]);
     setSelectedId(newEl.id);
   };
 
@@ -650,37 +659,14 @@ export function BarcodePage() {
                   )}
 
                   {el.type === 'barcode' && (
-                    <div className="w-full h-full bg-white flex flex-col items-center justify-between border border-gray-300 p-0.5 pointer-events-none select-none">
-                      <div 
-                        className="w-full flex-1"
-                        style={{
-                          backgroundImage: 'repeating-linear-gradient(90deg, #000, #000 2px, transparent 2px, transparent 5px, #000 5px, #000 6px, transparent 6px, transparent 9px)',
-                          backgroundSize: '16px 100%'
-                        }}
-                      />
-                      <span className="text-[8px] font-mono tracking-[2px] leading-none mt-0.5">{el.text || '12345678'}</span>
+                    <div className="w-full h-full bg-white flex items-center justify-center pointer-events-none select-none overflow-hidden [&>svg]:w-full [&>svg]:h-full">
+                      <Barcode value={el.text || '12345678'} width={el.width/100} height={el.height - 15} fontSize={10} margin={0} displayValue={true} />
                     </div>
                   )}
 
                   {el.type === 'qrcode' && (
-                    <div className="w-full h-full bg-white border border-gray-300 p-1 flex flex-col relative pointer-events-none select-none">
-                      <div className="absolute top-0.5 left-0.5 w-2 h-2 border border-black bg-white flex items-center justify-center">
-                        <div className="w-0.5 h-0.5 bg-black"></div>
-                      </div>
-                      <div className="absolute top-0.5 right-0.5 w-2 h-2 border border-black bg-white flex items-center justify-center">
-                        <div className="w-0.5 h-0.5 bg-black"></div>
-                      </div>
-                      <div className="absolute bottom-0.5 left-0.5 w-2 h-2 border border-black bg-white flex items-center justify-center">
-                        <div className="w-0.5 h-0.5 bg-black"></div>
-                      </div>
-                      <div 
-                        className="w-full h-full opacity-60"
-                        style={{
-                          backgroundImage: 'radial-gradient(circle, #000 25%, transparent 25%), radial-gradient(circle, #000 25%, transparent 25%)',
-                          backgroundPosition: '0 0, 1.5px 1.5px',
-                          backgroundSize: '3px 3px'
-                        }}
-                      />
+                    <div className="w-full h-full bg-white flex items-center justify-center pointer-events-none select-none">
+                      <QRCodeSVG value={el.text || '12345'} size={Math.min(el.width, el.height)} />
                     </div>
                   )}
 
@@ -1444,22 +1430,34 @@ export function BarcodePage() {
               <div key={i} className="print-item bg-white relative">
                 {tmplElements.map(el => {
                   let text = el.text;
-                  if (el.type === 'text') {
-                    if (el.field === 'Product Name') text = printRowModal.name;
-                    if (el.field === 'MRP') text = `MRP: ₹${printRowModal.mrp || 0}`;
-                    if (el.field === 'Sale Price') text = `Price: ₹${printRowModal.salePrice || printRowModal.price || 0}`;
-                    if (el.field === 'Company Name') text = activeTemplate?.barcodeHeading || 'SWAYAM BILL';
-                  }
-                  
+                  if (el.field === 'Company Name') text = activeTemplate?.barcodeHeading || 'SWAYAM BILL';
+                  if (el.field === 'Product Name') text = printRowModal.name || 'Sample Product';
+                  if (el.field === 'MRP') text = `MRP: ₹${printRowModal.mrp || 0}/-`;
+                  if (el.field === 'Sale Price') text = `Price: ${printRowModal.salePrice || printRowModal.price || 0}/-`;
+
+                  const x_mm = el.x * (parsedWidth / canvasWidth);
+                  const y_mm = el.y * (parsedHeight / canvasHeight);
+                  const w_mm = el.width * (parsedWidth / canvasWidth);
+                  const h_mm = el.height * (parsedHeight / canvasHeight);
+                  const fontSize_mm = el.fontSize * (parsedHeight / canvasHeight);
+
                   return (
-                    <div key={el.id} style={{ position: 'absolute', left: `${el.x}px`, top: `${el.y}px`, width: `${el.width}px`, height: `${el.height}px` }}>
-                      {el.type === 'text' && <span style={{ fontSize: `${el.fontSize}px`, fontWeight: 'bold' }} className="whitespace-nowrap">{text}</span>}
-                      {el.type === 'barcode' && <Barcode value={printRowModal.barcode || printRowModal.id?.toString() || '12345'} width={el.width/100} height={el.height - 15} fontSize={10} margin={0} displayValue={true} />}
-                      {el.type === 'qrcode' && <QRCodeSVG value={printRowModal.barcode || printRowModal.id?.toString() || '12345'} size={Math.min(el.width, el.height)} />}
-                      {el.type === 'image' && <ImageIcon className="w-full h-full text-gray-300" />}
+                    <div key={el.id} style={{ position: 'absolute', left: `${x_mm}mm`, top: `${y_mm}mm`, width: `${w_mm}mm`, height: `${h_mm}mm` }}>
+                      {el.type === 'text' && <span style={{ fontSize: `${fontSize_mm}mm`, fontWeight: 'bold', lineHeight: 1 }} className="whitespace-nowrap block">{text}</span>}
+                      {el.type === 'barcode' && (
+                        <div className="w-full h-full bg-white overflow-hidden flex items-center justify-center">
+                          <Barcode value={printRowModal.barcode || printRowModal.id?.toString() || '12345'} width={el.width/100} height={el.height - 15} fontSize={10} margin={0} displayValue={true} background="#ffffff" />
+                        </div>
+                      )}
+                      {el.type === 'qrcode' && (
+                        <div className="w-full h-full bg-white flex items-center justify-center overflow-hidden [&>svg]:!w-full [&>svg]:!h-full">
+                          <QRCodeSVG value={printRowModal.barcode || printRowModal.id?.toString() || '12345'} style={{ width: '100%', height: '100%' }} bgColor="#ffffff" />
+                        </div>
+                      )}
+                      {el.type === 'image' && (el.text && el.text !== 'Image' ? <img src={el.text} className="w-full h-full object-contain" alt="" /> : null)}
                       {el.type === 'rectangle' && <div className="w-full h-full border-[2px] border-black" />}
                       {el.type === 'circle' && <div className="w-full h-full border-[2px] border-black rounded-full" />}
-                      {el.type === 'line' && <div className="w-full border-t-[2px] border-black" />}
+                      {el.type === 'line' && <div className="w-full h-full bg-black" />}
                     </div>
                   );
                 })}
