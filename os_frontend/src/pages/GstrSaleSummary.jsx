@@ -11,14 +11,32 @@ export function GstrSaleSummary() {
   const [isCustomRangeModalOpen, setIsCustomRangeModalOpen] = useState(false);
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
+  const [customers, setCustomers] = useState([]);
+  const [partyNameEnabled, setPartyNameEnabled] = useState(false);
+  const [selectedPartyName, setSelectedPartyName] = useState('');
+  const [showHsnWise, setShowHsnWise] = useState(false);
 
   useEffect(() => {
     if(period && period !== 'Custom Range' && period !== 'Select') {
-      fetchSummary(period);
+      fetchSummary(period, customStartDate, customEndDate, partyNameEnabled ? selectedPartyName : '');
     }
-  }, [period]);
+  }, [period, partyNameEnabled, selectedPartyName]);
 
-  const fetchSummary = async (selectedPeriod, customStart, customEnd) => {
+  useEffect(() => {
+    const fetchCustomers = async () => {
+      try {
+        const res = await apiClient.get('/customers');
+        if (res.data.success) {
+          setCustomers(res.data.data);
+        }
+      } catch (error) {
+        console.error('Failed to fetch customers', error);
+      }
+    };
+    fetchCustomers();
+  }, []);
+
+  const fetchSummary = async (selectedPeriod, customStart, customEnd, partyName) => {
     try {
       setIsLoading(true);
       const now = new Date();
@@ -43,9 +61,12 @@ export function GstrSaleSummary() {
         endDate = new Date(customEnd);
       }
 
-      let url = '/gstr/sale-summary';
+      let url = '/gstr/sale-summary?';
       if (startDate && endDate) {
-        url += `?startDate=${startDate.toISOString()}&endDate=${endDate.toISOString()}`;
+        url += `startDate=${startDate.toISOString()}&endDate=${endDate.toISOString()}&`;
+      }
+      if (partyName) {
+        url += `partyName=${encodeURIComponent(partyName)}`;
       }
 
       const res = await apiClient.get(url);
@@ -78,29 +99,42 @@ export function GstrSaleSummary() {
   };
 
   const handleExportCSV = () => {
-    const header = ['Date', 'Invoice No.', 'Party Name', 'GSTIN', 'State', 'Taxable Amount', 'GST %', 'Quantity', 'IGST', 'CGST', 'SGST', 'Sub Total', 'Grand Total'];
-    const rows = summaryData.map(row => [
-      formatDate(row.date),
-      row.invoiceNo,
-      row.partyName,
-      row.gstin,
-      row.state,
-      formatNumber(row.taxableAmount),
-      row.gstPercent,
-      row.quantity,
-      formatNumber(row.igst),
-      formatNumber(row.cgst),
-      formatNumber(row.sgst),
-      formatNumber(row.subTotal),
-      formatNumber(row.grandTotal)
-    ]);
+    const header = ['Date', 'Invoice No.', 'Party Name', 'GSTIN', 'State'];
+    if (showHsnWise) header.push('HSN Code');
+    header.push('Taxable Amount', 'GST %', 'Quantity', 'IGST', 'CGST', 'SGST', 'Sub Total', 'Grand Total');
+
+    const rows = summaryData.map(row => {
+      const rowData = [
+        formatDate(row.date),
+        row.invoiceNo,
+        row.partyName,
+        row.gstin,
+        row.state
+      ];
+      if (showHsnWise) rowData.push(row.hsn || '-');
+      rowData.push(
+        formatNumber(row.taxableAmount),
+        row.gstPercent,
+        row.quantity,
+        formatNumber(row.igst),
+        formatNumber(row.cgst),
+        formatNumber(row.sgst),
+        formatNumber(row.subTotal),
+        formatNumber(row.grandTotal)
+      );
+      return rowData;
+    });
     
-    rows.push([
-      '', '', '', '', 'Total', 
+    const totalRow = [
+      '', '', '', '', 'Total'
+    ];
+    if (showHsnWise) totalRow.push('');
+    totalRow.push(
       formatNumber(totals.taxableAmount), '', '', 
       formatNumber(totals.igst), formatNumber(totals.cgst), formatNumber(totals.sgst), 
       formatNumber(totals.subTotal), formatNumber(totals.grandTotal)
-    ]);
+    );
+    rows.push(totalRow);
 
     const csvContent = [header, ...rows].map(e => e.join(",")).join("\n");
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -159,23 +193,41 @@ export function GstrSaleSummary() {
 
         <div className="flex flex-col gap-1.5 w-full sm:max-w-[300px]">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" className="sr-only peer" />
+            <label className="relative inline-flex items-center cursor-pointer">
+              <input 
+                type="checkbox" 
+                className="sr-only peer" 
+                checked={partyNameEnabled}
+                onChange={(e) => setPartyNameEnabled(e.target.checked)}
+              />
               <div className="w-8 h-4 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-[#007bff]"></div>
-            </div>
-            <label className="text-[13px] font-bold text-gray-800">Party Name</label>
+            </label>
+            <span className="text-[13px] font-bold text-gray-800">Party Name</span>
           </div>
-          <select className="h-[32px] border border-gray-300 rounded-[3px] px-2 text-[13px] outline-none text-gray-400 bg-gray-50" disabled>
-            <option>Select Name</option>
+          <select 
+            className={`h-[32px] border border-gray-300 rounded-[3px] px-2 text-[13px] outline-none ${partyNameEnabled ? 'bg-white text-gray-700' : 'text-gray-400 bg-gray-50'}`}
+            disabled={!partyNameEnabled}
+            value={selectedPartyName}
+            onChange={(e) => setSelectedPartyName(e.target.value)}
+          >
+            <option value="">Select Name</option>
+            {customers.map((c) => (
+              <option key={c.id} value={c.name}>{c.name}</option>
+            ))}
           </select>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 mt-5">
-          <div className="relative inline-flex items-center cursor-pointer">
-            <input type="checkbox" className="sr-only peer" />
+          <label className="relative inline-flex items-center cursor-pointer">
+            <input 
+              type="checkbox" 
+              className="sr-only peer" 
+              checked={showHsnWise}
+              onChange={(e) => setShowHsnWise(e.target.checked)}
+            />
             <div className="w-8 h-4 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-[#007bff]"></div>
-          </div>
-          <label className="text-[13px] font-bold text-gray-800">Show HSN-wise</label>
+          </label>
+          <span className="text-[13px] font-bold text-gray-800">Show HSN-wise</span>
         </div>
       </div>
 
@@ -198,6 +250,7 @@ export function GstrSaleSummary() {
                 <th className="py-3 px-2 border border-black text-[13px] font-bold text-gray-800 w-[20%] whitespace-nowrap">Party Name</th>
                 <th className="py-3 px-2 border border-black text-[13px] font-bold text-gray-800 w-[10%] whitespace-nowrap">GSTIN</th>
                 <th className="py-3 px-2 border border-black text-[13px] font-bold text-gray-800 w-[8%] whitespace-nowrap">State</th>
+                {showHsnWise && <th className="py-3 px-2 border border-black text-[13px] font-bold text-gray-800 w-[8%] whitespace-nowrap">HSN Code</th>}
                 <th className="py-3 px-2 border border-black text-[13px] font-bold text-gray-800 w-[8%] whitespace-nowrap">Taxable<br/>Amount</th>
                 <th className="py-3 px-2 border border-black text-[13px] font-bold text-gray-800 w-[5%] whitespace-nowrap">GST %</th>
                 <th className="py-3 px-2 border border-black text-[13px] font-bold text-gray-800 w-[6%] whitespace-nowrap">Quantity</th>
@@ -211,7 +264,7 @@ export function GstrSaleSummary() {
             <tbody>
               {summaryData.length === 0 ? (
                 <tr>
-                  <td colSpan="12" className="py-4 text-center text-[13px] text-gray-500">
+                  <td colSpan={showHsnWise ? "13" : "12"} className="py-4 text-center text-[13px] text-gray-500">
                     {isLoading ? 'Loading data...' : 'No sales found for the selected period.'}
                   </td>
                 </tr>
@@ -225,6 +278,7 @@ export function GstrSaleSummary() {
                     <td className="py-2 px-2 border border-black text-[13px]">{row.partyName}</td>
                     <td className="py-2 px-2 border border-black text-[13px]">{row.gstin}</td>
                     <td className="py-2 px-2 border border-black text-[13px]">{row.state}</td>
+                    {showHsnWise && <td className="py-2 px-2 border border-black text-[13px]">{row.hsn || '-'}</td>}
                     <td className="py-2 px-2 border border-black text-[13px]">{formatNumber(row.taxableAmount)}</td>
                     <td className="py-2 px-2 border border-black text-[13px]">{row.gstPercent}%</td>
                     <td className="py-2 px-2 border border-black text-[13px]">{row.quantity}</td>
@@ -243,6 +297,7 @@ export function GstrSaleSummary() {
                   <td className="py-3 px-2 border border-black text-[13px]"></td>
                   <td className="py-3 px-2 border border-black text-[13px]"></td>
                   <td className="py-3 px-2 border border-black text-[13px] font-bold text-gray-800">Total</td>
+                  {showHsnWise && <td className="py-3 px-2 border border-black text-[13px]"></td>}
                   <td className="py-3 px-2 border border-black text-[13px] font-bold text-gray-800">{formatNumber(totals.taxableAmount)}</td>
                   <td className="py-3 px-2 border border-black text-[13px]"></td>
                   <td className="py-3 px-2 border border-black text-[13px]"></td>
@@ -304,7 +359,7 @@ export function GstrSaleSummary() {
                 onClick={() => {
                   if (customStartDate && customEndDate) {
                     setIsCustomRangeModalOpen(false);
-                    fetchSummary('Custom Range', customStartDate, customEndDate);
+                    fetchSummary('Custom Range', customStartDate, customEndDate, partyNameEnabled ? selectedPartyName : '');
                   } else {
                     alert("Please select both dates");
                   }

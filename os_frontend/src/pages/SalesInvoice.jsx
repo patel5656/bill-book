@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { 
   X, Search, Calendar, DownloadCloud, RefreshCw, PlusSquare,
   Edit, Check, Printer, ChevronDown, PlusCircle, Grip, Trash2, PauseCircle, Settings, Filter
@@ -14,7 +14,7 @@ import { CustomerSelectDropdown } from '../components/CustomerSelectDropdown';
 import { PaymentStatusModal } from '../components/PaymentStatusModal';
 import { useSettings } from '../context/SettingsContext';
 import apiClient from '../api/apiClient';
-import { createTransaction } from '../api/inventory';
+import { createTransaction, getTransactionById, deleteTransaction } from '../api/inventory';
 
 // Inline Youtube SVG to avoid lucide-react export issues
 const YoutubeIcon = ({ className }) => (
@@ -77,7 +77,78 @@ export function SalesInvoice() {
 
   const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
   const [holdSuccessMsgs, setHoldSuccessMsgs] = useState([]);
+  const [activeHoldId, setActiveHoldId] = useState(null);
   const [isConvertMenuOpen, setIsConvertMenuOpen] = useState(false);
+  const [searchParams] = useSearchParams();
+
+  const loadHeldInvoice = async (id) => {
+    try {
+      const response = await getTransactionById(id);
+      if (response.success && response.data) {
+        const invoice = response.data;
+        
+        if (invoice.items && invoice.items.length > 0) {
+          const loadedRows = invoice.items.map(item => ({
+             productId: item.productId,
+             productCode: item.product?.productCode || '',
+             brandName: item.product?.brandName || '',
+             qty: item.quantity,
+             freeQty: item.freeQty,
+             price: item.price,
+             disc1: item.discount1,
+             disc1Type: '₹',
+             disc2: item.discount2,
+             disc2Type: '₹',
+             amount: item.amount,
+             gstRate: item.gstRate,
+             gstAmount: item.gstAmount,
+             cgst: item.cgst,
+             sgst: item.sgst,
+             igst: item.igst,
+             imei: item.imei || '',
+             ram: item.ram || '',
+             storage: item.storage || '',
+             color: item.color || '',
+             taxRate: item.gstRate,
+             hsn: item.product?.hsnCode || '',
+             unit: item.product?.salesUnit || '',
+             primaryOpeningQty: item.primaryOpeningQty || 1,
+             secOpeningQty: item.secOpeningQty || 0,
+             pUnit: item.product?.baseUnit || item.product?.purchaseUnit || '',
+             sUnit: item.product?.salesUnit || '',
+             size: item.product?.size || '',
+          }));
+          setRows(loadedRows);
+        } else {
+          setRows([{ productId: "", mrp: 0, price: 0, qty: 1, freeQty: 0, disc1: 0, disc1Type: '%', disc2: 0, disc2Type: '%', amount: 0, gstRate: 0, gstAmount: 0, cgst: 0, sgst: 0, igst: 0, imei: "", ram: "", storage: "", color: "", brandName: "", taxRate: 0, hsn: "", unit: "", primaryOpeningQty: 1, pUnit: "", secOpeningQty: 0, sUnit: "", size: "" }]);
+        }
+        
+        if (invoice.customerId) {
+           setSelectedCustomerId(invoice.customerId.toString());
+           const cust = customers.find(c => c.id === invoice.customerId);
+           if (cust) setCustomerInput(`${cust.name} - ${cust.phone}`);
+        } else {
+           setSelectedCustomerId("");
+           setCustomerInput("");
+        }
+        if (invoice.paymentMode) setPaymentMode(invoice.paymentMode);
+        if (invoice.remark) setRemark(invoice.remark);
+        
+        setActiveHoldId(id);
+        setHoldSuccessMsgs(prev => prev.filter(h => h.id !== id));
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Failed to load held invoice");
+    }
+  };
+
+  useEffect(() => {
+    const unholdId = searchParams.get('unholdId');
+    if (unholdId && !activeHoldId) {
+       loadHeldInvoice(unholdId);
+    }
+  }, [searchParams]);
   const [isPaymentStatusModalOpen, setIsPaymentStatusModalOpen] = useState(false);
   const dateInputRef = useRef(null);
 
@@ -697,6 +768,11 @@ export function SalesInvoice() {
 
       await createTransaction(type, payload);
       
+      if (activeHoldId) {
+         try { await deleteTransaction(activeHoldId); } catch(e) { console.error("Error deleting hold after save", e); }
+         setActiveHoldId(null);
+      }
+      
       // Add Audit Log (awaiting so it doesn't get cancelled on navigation)
       await addLog({
         userName: 'Admin User', // Hardcoded for now, would come from auth context
@@ -782,9 +858,15 @@ export function SalesInvoice() {
       else if (isReturn) type = 'sales_return';
       else if (isCustomerChallan) type = 'challan';
 
-      await createTransaction(type, payload);
+      const response = await createTransaction(type, payload);
+      const transactionId = response.data?.id;
       const custName = customers.find(c => c.id === parseInt(selectedCustomerId))?.name || customerInput.split('-')[0].trim();
-      setHoldSuccessMsgs(prev => [...prev, `Hold: ${custName || 'Customer'}`]);
+      setHoldSuccessMsgs(prev => [...prev, { id: transactionId, msg: `Hold: ${custName || 'Customer'}` }]);
+      
+      if (activeHoldId) {
+         try { await deleteTransaction(activeHoldId); } catch(e) { console.error("Error deleting old hold", e); }
+      }
+      setActiveHoldId(null);
       
       // Reset form to start a new invoice
       setRows([createEmptyRow()]);
@@ -886,9 +968,9 @@ export function SalesInvoice() {
               <div className="flex flex-wrap items-center gap-2">
                 <label className="text-[13px] font-bold text-gray-800">Customer Name {paymentMode === 'Cash' && <span className="text-gray-500 font-normal">(Optional)</span>}</label>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {holdSuccessMsgs.map((msg, idx) => (
+                  {holdSuccessMsgs.map((item, idx) => (
                     <div key={idx} className="flex items-center gap-1 bg-green-50 text-green-700 px-2 py-0.5 rounded-[3px] border border-green-200">
-                      <span className="text-[12px] font-bold">{msg}</span>
+                      <span className="text-[12px] font-bold cursor-pointer hover:underline" onClick={() => { if(item.id) loadHeldInvoice(item.id); }}>{item.msg}</span>
                       <button onClick={(e) => { e.preventDefault(); setHoldSuccessMsgs(prev => prev.filter((_, i) => i !== idx)); }} className="hover:text-green-900 transition-colors cursor-pointer">
                         <X className="w-3.5 h-3.5" strokeWidth={3} />
                       </button>

@@ -368,6 +368,7 @@ export function BillBook() {
                <option>Paid</option>
                <option>Partial</option>
                <option>Unpaid</option>
+               <option>Hold</option>
              </select>
           </div>
 

@@ -1424,70 +1424,45 @@ export function BarcodePage() {
             } catch(e){}
           }
           
-          if (tmplElements && tmplElements.length > 0) {
-            // Render Dynamic Designer Template
-            return (
-              <div key={i} className="print-item bg-white relative">
-                {tmplElements.map(el => {
-                  let text = el.text;
-                  if (el.field === 'Company Name') text = activeTemplate?.barcodeHeading || 'SWAYAM BILL';
-                  if (el.field === 'Product Name') text = printRowModal.name || 'Sample Product';
-                  if (el.field === 'MRP') text = `MRP: ₹${printRowModal.mrp || 0}/-`;
-                  if (el.field === 'Sale Price') text = `Price: ${printRowModal.salePrice || printRowModal.price || 0}/-`;
-
-                  const x_mm = el.x * (parsedWidth / canvasWidth);
-                  const y_mm = el.y * (parsedHeight / canvasHeight);
-                  const w_mm = el.width * (parsedWidth / canvasWidth);
-                  const h_mm = el.height * (parsedHeight / canvasHeight);
-                  const fontSize_mm = el.fontSize * (parsedHeight / canvasHeight);
-
-                  return (
-                    <div key={el.id} style={{ position: 'absolute', left: `${x_mm}mm`, top: `${y_mm}mm`, width: `${w_mm}mm`, height: `${h_mm}mm` }}>
-                      {el.type === 'text' && <span style={{ fontSize: `${fontSize_mm}mm`, fontWeight: 'bold', lineHeight: 1 }} className="whitespace-nowrap block">{text}</span>}
-                      {el.type === 'barcode' && (
-                        <div className="w-full h-full bg-white overflow-hidden flex items-center justify-center">
-                          <Barcode value={printRowModal.barcode || printRowModal.id?.toString() || '12345'} width={el.width/100} height={el.height - 15} fontSize={10} margin={0} displayValue={true} background="#ffffff" />
-                        </div>
-                      )}
-                      {el.type === 'qrcode' && (
-                        <div className="w-full h-full bg-white flex items-center justify-center overflow-hidden [&>svg]:!w-full [&>svg]:!h-full">
-                          <QRCodeSVG value={printRowModal.barcode || printRowModal.id?.toString() || '12345'} style={{ width: '100%', height: '100%' }} bgColor="#ffffff" />
-                        </div>
-                      )}
-                      {el.type === 'image' && (el.text && el.text !== 'Image' ? <img src={el.text} className="w-full h-full object-contain" alt="" /> : null)}
-                      {el.type === 'rectangle' && <div className="w-full h-full border-[2px] border-black" />}
-                      {el.type === 'circle' && <div className="w-full h-full border-[2px] border-black rounded-full" />}
-                      {el.type === 'line' && <div className="w-full h-full bg-black" />}
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          }
-          
-          // Render Static Template (Fallback)
+          // Enforce Render Static Template (Requested Format)
           return (
-            <div key={i} className="print-item bg-white flex flex-col items-center justify-center text-center p-1">
-              {(activeTemplate?.showHeading !== false) && (
-                <span className="text-[12px] font-bold text-gray-900 leading-none mb-1">
-                  {activeTemplate?.barcodeHeading || 'SWAYAM BILL'}
+            <div key={i} className="print-item bg-white p-[2mm] border-[1.5px] border-black box-border flex items-center justify-between">
+              <div className="flex flex-col items-start justify-center flex-1 max-w-[70%]">
+                {(activeTemplate?.showHeading !== false) && (
+                  <span className="text-[11px] font-bold text-[#034694] leading-tight uppercase">
+                    {activeTemplate?.barcodeHeading || 'SWAYAM BILL'}
+                  </span>
+                )}
+                <span className="text-[15px] font-extrabold text-[#034694] leading-tight uppercase mt-[1px] break-all">
+                  {printRowModal.name}
                 </span>
-              )}
-              <span className="text-[14px] font-bold text-gray-900 mb-1 leading-tight">{printRowModal.name}</span>
-              <div className="flex items-center gap-2 text-[11px] font-bold text-gray-800 mb-1">
-                 {(activeTemplate?.showMRP !== false) && <span>MRP: ₹{printRowModal.mrp || 0}</span>}
-                 {(activeTemplate?.showSalePrice !== false) && <span>Price: ₹{printRowModal.salePrice || printRowModal.price || 0}</span>}
+                <div className="flex flex-col mt-[2px]">
+                  {(activeTemplate?.showMRP !== false) && (
+                    <span className="text-[11px] font-bold text-[#034694]">
+                      <span className="text-black">MRP : </span>₹{printRowModal.mrp || 0}/-
+                    </span>
+                  )}
+                  {(activeTemplate?.showSalePrice !== false) && (
+                    <span className="text-[11px] font-bold text-[#034694]">
+                      <span className="text-black">PRICE : </span>{printRowModal.salePrice || printRowModal.price || 0}/-
+                    </span>
+                  )}
+                </div>
               </div>
-              {!activeTemplate?.hideBarcode && (
-                <Barcode 
-                  value={printRowModal.barcode || printRowModal.id?.toString() || '12345'} 
-                  width={1.5} 
-                  height={30} 
-                  fontSize={12} 
-                  margin={0} 
-                  displayValue={true} 
-                />
-              )}
+              
+              <div className="flex flex-col items-center justify-center shrink-0">
+                {!activeTemplate?.hideBarcode && (
+                  <>
+                    <QRCodeSVG 
+                      value={printRowModal.barcode || printRowModal.id?.toString() || '12345'} 
+                      size={45} 
+                    />
+                    <span className="text-[10px] font-bold text-[#034694] mt-[2px]">
+                      {printRowModal.barcode || printRowModal.id?.toString() || '12345'}
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
           );
         })}

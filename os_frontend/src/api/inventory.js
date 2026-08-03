@@ -5,8 +5,23 @@ export const getTransactions = async (type) => {
   return response.data;
 };
 
+export const getTransactionById = async (id) => {
+  const response = await apiClient.get(`/inventory/single/${id}`);
+  return response.data;
+};
+
+export const deleteTransaction = async (id) => {
+  const response = await apiClient.delete(`/inventory/${id}`);
+  return response.data;
+};
+
 export const createTransaction = async (type, data) => {
   const response = await apiClient.post(`/inventory/${type}`, data);
+  return response.data;
+};
+
+export const updateTransactionStatus = async (id, status) => {
+  const response = await apiClient.patch(`/inventory/${id}/status`, { status });
   return response.data;
 };
 

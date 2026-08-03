@@ -4,6 +4,7 @@ import { ChevronsLeft, ArrowRight, Upload, Download, ExternalLink } from 'lucide
 import apiClient from '../api/apiClient';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { updateTransactionStatus } from '../api/inventory';
 
 export function SaleSummary() {
   const navigate = useNavigate();
@@ -28,6 +29,18 @@ export function SaleSummary() {
       console.error(error);
     }
   };
+
+  const handleToggleHold = async (row) => {
+    try {
+      const newStatus = row.status === 'HOLD' ? 'UNHOLD' : 'HOLD';
+      await updateTransactionStatus(row.id, newStatus);
+      fetchInvoices();
+    } catch (error) {
+      console.error(error);
+      alert('Failed to update status');
+    }
+  };
+
 
   const handlePeriodChange = (e) => {
     const val = e.target.value;
@@ -274,7 +287,20 @@ export function SaleSummary() {
                     <td className="border border-gray-800 py-1 px-2 text-center text-[13px]">{new Date(inv.date).toLocaleDateString()}</td>
                     <td className="border border-gray-800 py-1 px-2 text-center text-[13px]">{inv.invoiceNo}</td>
                     <td className="border border-gray-800 py-1 px-2 text-center text-[13px]">{inv.customer?.name || 'Cash'}</td>
-                    <td className="border border-gray-800 py-1 px-2 text-center text-[13px]">{inv.type || 'SALES'}</td>
+                    <td className="border border-gray-800 py-1 px-2 text-center text-[13px]">
+                      <div className="flex items-center justify-center gap-2">
+                        <span>{inv.type || 'SALES'}</span>
+                        <label className="relative inline-flex items-center cursor-pointer" title="Toggle Hold/Unhold">
+                          <input 
+                            type="checkbox" 
+                            className="sr-only peer"
+                            checked={inv.status === 'HOLD'}
+                            onChange={() => handleToggleHold(inv)}
+                          />
+                          <div className="w-7 h-3.5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-2.5 after:w-2.5 after:transition-all peer-checked:bg-[#4F46E5]"></div>
+                        </label>
+                      </div>
+                    </td>
                     <td className="border border-gray-800 py-1 px-2 text-right text-[13px]">₹{(inv.totalAmount || 0).toFixed(2)}</td>
                     <td className="border border-gray-800 py-1 px-2 text-right text-[13px]">0.00</td>
                     <td className="border border-gray-800 py-1 px-2 text-right text-[13px]">₹{(inv.status === 'PAID' ? inv.totalAmount : 0).toFixed(2)}</td>
