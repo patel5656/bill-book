@@ -26,18 +26,26 @@ export function ImportDataModal({ isOpen, onClose }) {
     if (e.target.files && e.target.files.length > 0) {
       const file = e.target.files[0];
       
-      // Validation for General Import
+      // Validation for General Import and Excel Import
       if (importFrom === 'General Import') {
         if (!file.name.endsWith('.csv') && file.type !== 'text/csv') {
           alert("Invalid file type. Please upload a .csv file.");
           e.target.value = null;
           return;
         }
-        if (file.size > 5 * 1024 * 1024) {
-          alert("File is too large. Maximum allowed size is 5MB.");
+      } else if (importFrom === 'Excel (.xlsx)') {
+        const fileExt = file.name.split('.').pop().toLowerCase();
+        if (fileExt !== 'xlsx' && fileExt !== 'xls') {
+          alert("Invalid file type. Please upload an Excel (.xlsx or .xls) file.");
           e.target.value = null;
           return;
         }
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        alert("File is too large. Maximum allowed size is 5MB.");
+        e.target.value = null;
+        return;
       }
       setSelectedFile(file);
     }
@@ -55,24 +63,24 @@ export function ImportDataModal({ isOpen, onClose }) {
       return;
     }
 
-    if (importFrom === 'General Import') {
+    if (importFrom === 'General Import' || importFrom === 'Excel (.xlsx)') {
       if (selectedTypes.length === 0) {
         alert("Please select at least one import sequence (e.g., Master).");
         return;
       }
-
+ 
       setIsLoading(true);
       const formData = new FormData();
       formData.append('file', selectedFile);
       formData.append('selectedTypes', JSON.stringify(selectedTypes));
-
+ 
       try {
         const response = await apiClient.post('/import/general', formData, {
           headers: {
             'Content-Type': 'multipart/form-data',
           }
         });
-
+ 
         if (response.data.success) {
           alert(`Successfully imported ${response.data.importedCount} records.`);
           handleClose();
@@ -136,7 +144,7 @@ export function ImportDataModal({ isOpen, onClose }) {
           {importFrom !== 'Tally' && (
             <div className="flex flex-col sm:flex-row border border-gray-300 rounded-[3px] overflow-hidden mb-2">
               <div className="flex-1 px-3 py-[7px] text-[14px] text-gray-500 bg-white sm:border-r border-b sm:border-b-0 border-gray-300 flex items-center truncate">
-                {selectedFile ? selectedFile.name : 'Select Import File (File Type : CSV)'}
+                {selectedFile ? selectedFile.name : `Select Import File (File Type : ${importFrom === 'Excel (.xlsx)' ? 'Excel' : 'CSV'})`}
               </div>
               <input 
                 type="file" 
@@ -200,7 +208,7 @@ export function ImportDataModal({ isOpen, onClose }) {
             </div>
           )}
 
-          {importFrom === 'General Import' && (
+          {(importFrom === 'General Import' || importFrom === 'Excel (.xlsx)') && (
             <div className="mt-4">
               <p className="text-[13px] sm:text-[14px] text-gray-700 mb-3">Note : Please Import the File In this Sequence only</p>
               <div className="space-y-3">
