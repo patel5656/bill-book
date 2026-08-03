@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { syncGoogleTranslate } from '../utils/language';
 import { motion, AnimatePresence } from 'framer-motion';
+import apiClient from '../api/apiClient';
 import {
   CheckCircle,
   TrendingUp,
@@ -92,6 +93,25 @@ export function LandingPage() {
     gstReports: 95000,
     users: 18000
   });
+
+  const [dynamicPlans, setDynamicPlans] = useState([]);
+  const [loadingPlans, setLoadingPlans] = useState(true);
+
+  useEffect(() => {
+    const fetchPlans = async () => {
+      try {
+        const response = await apiClient.get('/public/plans');
+        if (response.data.success) {
+          setDynamicPlans(response.data.data);
+        }
+      } catch (error) {
+        console.error('Failed to fetch dynamic plans', error);
+      } finally {
+        setLoadingPlans(false);
+      }
+    };
+    fetchPlans();
+  }, []);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -527,7 +547,9 @@ export function LandingPage() {
           </div>
 
           <div className="grid md:grid-cols-3 gap-6">
-            {pricingPlans.map((plan, i) => (
+            {loadingPlans ? (
+              <div className="col-span-3 text-center py-10 text-gray-500 text-sm font-semibold">Loading Plans...</div>
+            ) : (dynamicPlans.length > 0 ? dynamicPlans : pricingPlans).map((plan, i) => (
               <motion.div 
                 key={i} 
                 onClick={() => setSelectedPlan(i)}
@@ -543,18 +565,23 @@ export function LandingPage() {
                 <div className="space-y-4" style={{ transform: "translateZ(20px)" }}>
                   <div>
                     <h3 className="text-base font-bold text-gray-900">{plan.name}</h3>
-                    <p className="text-[11px] text-gray-500">{plan.desc}</p>
+                    <p className="text-[11px] text-gray-500">{plan.desc || 'For your business'}</p>
                   </div>
                   <div className="flex items-baseline gap-1">
-                    <span className="text-2xl font-extrabold text-gray-900">{billingPeriod === 'monthly' ? plan.monthlyPrice : plan.yearlyPrice}</span>
+                    <span className="text-2xl font-extrabold text-gray-900">{plan.monthlyPrice || `₹${plan.price}`}</span>
                     <span className="text-[11px] text-gray-555">/ mo</span>
                   </div>
                   <hr className="border-gray-100" />
                   <ul className="space-y-2 text-xs">
-                    {plan.features.map((feature, idx) => (
+                    {(plan.features 
+                      ? (Array.isArray(plan.features) 
+                          ? plan.features 
+                          : Object.entries(plan.features).map(([key, value]) => `${key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1')}: ${value}`))
+                      : []
+                    ).map((feature, idx) => (
                       <li key={idx} className="flex items-center gap-2 text-gray-650">
                         <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>{feature}</span>
+                        <span className="capitalize">{typeof feature === 'string' ? feature : feature.name || JSON.stringify(feature)}</span>
                       </li>
                     ))}
                   </ul>
@@ -568,7 +595,7 @@ export function LandingPage() {
                     }
                   }} 
                   className="w-full py-2.5 mt-6 rounded text-xs font-bold bg-[#4F46E5] hover:bg-[#4338ca] text-white transform-gpu" style={{ transform: "translateZ(30px)" }}>
-                  {plan.cta}
+                  {plan.cta || 'Start Free Trial'}
                 </button>
               </motion.div>
             ))}

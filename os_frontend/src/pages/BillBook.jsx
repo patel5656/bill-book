@@ -443,14 +443,14 @@ export function BillBook() {
                     <td className="px-3 py-2.5 text-center print:hidden">
                       <div className="flex items-center justify-center gap-1.5">
                         <button 
-                          onClick={() => navigate('/admin/sales-invoice')}
+                          onClick={() => navigate(`/bill/${inv.invoiceNo}`)}
                           title="View" 
                           className="p-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded transition-colors"
                         >
                           <Eye className="w-4 h-4" />
                         </button>
                         <button 
-                          onClick={() => navigate('/admin/sales-invoice')}
+                          onClick={() => navigate(`/admin/sales-invoice?id=${inv.id}`)}
                           title="Edit" 
                           className="p-1.5 bg-amber-50 text-amber-600 hover:bg-amber-100 rounded transition-colors"
                         >
