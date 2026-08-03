@@ -1,5 +1,6 @@
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
+const XLSX = require('xlsx');
 
 function parseCSV(csvText) {
   const lines = [];
@@ -72,10 +73,17 @@ function parseCSV(csvText) {
   return results;
 }
 
+const parsePrice = (value) => {
+  if (value === undefined || value === null) return 0;
+  const cleanVal = String(value).replace(/[^0-9.]/g, '');
+  const parsed = parseFloat(cleanVal);
+  return isNaN(parsed) ? 0 : parsed;
+};
+
 exports.handleGeneralImport = async (req, res) => {
   try {
     const companyId = req.user.companyId;
-    
+
     if (!req.file) {
       return res.status(400).json({ success: false, message: 'No file uploaded or file exceeds 5MB limit.' });
     }
@@ -84,52 +92,102 @@ exports.handleGeneralImport = async (req, res) => {
     if (typeof selectedTypes === 'string') {
       try {
         selectedTypes = JSON.parse(selectedTypes);
-      } catch(e) {
+      } catch (e) {
         selectedTypes = selectedTypes.split(',');
       }
     }
-    
+
     if (!selectedTypes || selectedTypes.length === 0) {
       return res.status(400).json({ success: false, message: 'Please select at least one import type.' });
     }
 
-    const csvText = req.file.buffer.toString('utf-8');
-    const results = parseCSV(csvText);
+    let results = [];
+    const fileExtension = req.file.originalname ? req.file.originalname.split('.').pop().toLowerCase() : '';
+
+    if (fileExtension === 'xlsx' || fileExtension === 'xls') {
+      const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+      const sheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[sheetName];
+      results = XLSX.utils.sheet_to_json(sheet);
+    } else {
+      const csvText = req.file.buffer.toString('utf-8');
+      results = parseCSV(csvText);
+    }
     let importedCount = 0;
 
     try {
       if (selectedTypes.includes('Master')) {
-         const customersToInsert = results.filter(r => r.name || r.Name).map(r => ({
-           name: r.name || r.Name,
-           phone: r.phone || r.Phone || null,
-           companyId
-         }));
-         
-         if (customersToInsert.length > 0) {
-           const res = await prisma.customer.createMany({
-             data: customersToInsert,
-             skipDuplicates: true
-           });
-           importedCount += res.count;
-         }
+        const customersToInsert = results.filter(r => r.name || r.Name).map(r => ({
+          name: r.name || r.Name,
+          phone: r.phone || r.Phone || null,
+          companyId
+        }));
+
+        if (customersToInsert.length > 0) {
+          for (const customerData of customersToInsert) {
+            const existing = await prisma.customer.findFirst({
+              where: {
+                name: customerData.name,
+                companyId: customerData.companyId
+              }
+            });
+            
+            if (existing) {
+              await prisma.customer.update({
+                where: { id: existing.id },
+                data: customerData
+              });
+            } else {
+              await prisma.customer.create({
+                data: customerData
+              });
+            }
+          }
+          importedCount += customersToInsert.length;
+        }
       }
 
       if (selectedTypes.includes('Product Master')) {
-         const productsToInsert = results.filter(r => (r.name || r.Name) && (r.sku || r.SKU)).map(r => ({
-           name: r.name || r.Name,
-           sku: r.sku || r.SKU,
-           price: parseFloat(r.price || r.Price || 0),
-           stock: parseInt(r.stock || r.Stock || 0),
-           companyId
-         }));
+        const productsToInsert = results.filter(r => (r["Item Name"] || r.name || r.Name) && (r.SKU || r.sku || r.SKU)).map(r => {
+          const variantsVal = String(r["Variants/IMEI"] || "").trim();
+          const enableImei = variantsVal !== "" && variantsVal !== "-";
 
-         if (productsToInsert.length > 0) {
-           const res = await prisma.product.createMany({
-             data: productsToInsert,
-             skipDuplicates: true
-           });
-           importedCount += res.count;
-         }
+          const isBomVal = String(r["Is BOM"] || "").trim().toLowerCase();
+          const hasBom = isBomVal === "yes" || isBomVal === "true";
+
+          return {
+            name: r["Item Name"] || r.name || r.Name,
+            sku: String(r.SKU || r.sku || ""),
+            barcode: r.Barcode || r.barcode ? String(r.Barcode || r.barcode) : null,
+            category: r.Category || r.category || null,
+            brand: r.Brand || r.brand || null,
+            mrp: parsePrice(r.MRP || r.mrp),
+            price: parsePrice(r["Sale Price"] || r.price),
+            purchasePrice: parsePrice(r["Purchase Price"] || r.purchasePrice),
+            stock: parseInt(String(r.Stock || r.stock || 0).replace(/[^0-9]/g, '')) || 0,
+            enableImei: enableImei,
+            hasBom: hasBom,
+            companyId
+          };
+        });
+
+        if (productsToInsert.length > 0) {
+          await prisma.$transaction(
+            productsToInsert.map(productData => 
+              prisma.product.upsert({
+                where: {
+                  sku_companyId: {
+                    sku: productData.sku,
+                    companyId: productData.companyId
+                  }
+                },
+                update: productData,
+                create: productData
+              })
+            )
+          );
+          importedCount += productsToInsert.length;
+        }
       }
 
       res.json({
