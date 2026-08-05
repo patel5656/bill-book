@@ -52,6 +52,27 @@ export function StockDetails() {
   const [showPreview, setShowPreview] = useState(false);
   const [expandedBrands, setExpandedBrands] = useState(new Set());
   const [viewModalData, setViewModalData] = useState(null);
+  const [averagePrice, setAveragePrice] = useState(null);
+  const [isLoadingAvgPrice, setIsLoadingAvgPrice] = useState(false);
+
+  const handleViewModal = async (item) => {
+    setViewModalData(item);
+    setAveragePrice(null);
+    setIsLoadingAvgPrice(true);
+    try {
+      const res = await apiClient.get(`/products/${item.id}/average-price`);
+      if (res.data && res.data.success) {
+        setAveragePrice(res.data.averagePrice);
+      } else {
+        setAveragePrice(item.price || 0);
+      }
+    } catch (err) {
+      console.error("Failed to fetch average price", err);
+      setAveragePrice(item.price || 0);
+    } finally {
+      setIsLoadingAvgPrice(false);
+    }
+  };
 
   const handleDeleteItem = (id) => {
     if (window.confirm("Are you sure you want to delete this item?")) {
@@ -490,7 +511,7 @@ export function StockDetails() {
                   </div>
                   
                   <div className="flex justify-between sm:justify-center sm:gap-40 items-center border-t border-gray-100 mt-4 pt-3">
-                    <button onClick={() => setViewModalData(item)} className="flex items-center gap-1.5 text-[#007bff] border border-[#007bff] hover:bg-blue-50 px-4 py-1.5 rounded text-[13px] font-bold transition-colors">
+                    <button onClick={() => handleViewModal(item)} className="flex items-center gap-1.5 text-[#007bff] border border-[#007bff] hover:bg-blue-50 px-4 py-1.5 rounded text-[13px] font-bold transition-colors">
                       <Eye className="w-4 h-4" /> View
                     </button>
                     <button onClick={() => navigate('/admin/items_quantity_report/' + item.id)} className="flex items-center gap-1.5 text-[#007bff] border border-[#007bff] hover:bg-blue-50 px-4 py-1.5 rounded text-[13px] font-bold transition-colors">
@@ -593,7 +614,7 @@ export function StockDetails() {
 
               <div className="flex justify-center mb-2">
                 <div className="bg-[#007bff] text-white px-3 py-1.5 rounded-[4px] font-bold text-[14px] shadow-sm">
-                  Average Price: {Number(viewModalData.price || 0).toFixed(2)}
+                  {isLoadingAvgPrice ? 'Calculating Average...' : `Average Price: ${Number(averagePrice || viewModalData.price || 0).toFixed(2)}`}
                 </div>
               </div>
             </div>

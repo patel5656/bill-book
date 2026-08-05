@@ -1,6 +1,45 @@
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 
+// Get Average Purchase Price for a specific product
+exports.getAveragePurchasePrice = async (req, res) => {
+  const companyId = req.user.companyId;
+  const productId = parseInt(req.params.id, 10);
+  try {
+    const product = await prisma.product.findFirst({ where: { id: productId, companyId } });
+    if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
+
+    const purchaseItems = await prisma.invoiceItem.findMany({
+      where: {
+        productId,
+        invoice: {
+          companyId,
+          type: 'PURCHASE'
+        }
+      }
+    });
+
+    let totalQty = 0;
+    let totalValue = 0;
+
+    purchaseItems.forEach(item => {
+      const qty = (item.quantity || 0) + (item.freeQty || 0);
+      totalQty += qty;
+      totalValue += (qty * (item.price || 0));
+    });
+
+    let averagePrice = product.purchasePrice || product.price || 0;
+    if (totalQty > 0) {
+      averagePrice = totalValue / totalQty;
+    }
+
+    res.status(200).json({ success: true, averagePrice });
+  } catch (error) {
+    console.error('Error fetching average purchase price:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
 // Get all products for the tenant
 exports.getProducts = async (req, res) => {
   const companyId = req.user.companyId;
@@ -1008,4 +1047,4 @@ exports.getItemQuantityReport = async (req, res) => {
     console.error('Error fetching item quantity report:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
-};
+};

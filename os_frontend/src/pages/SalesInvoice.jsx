@@ -13,6 +13,7 @@ import { ProductSelectDropdown } from '../components/ProductSelectDropdown';
 import { CustomerSelectDropdown } from '../components/CustomerSelectDropdown';
 import { PaymentStatusModal } from '../components/PaymentStatusModal';
 import { useSettings } from '../context/SettingsContext';
+import { TextileQuantityCalculatorModal } from '../components/TextileQuantityCalculatorModal';
 import apiClient from '../api/apiClient';
 import { createTransaction, getTransactionById, deleteTransaction } from '../api/inventory';
 
@@ -61,6 +62,8 @@ export function SalesInvoice() {
   const [activeBatchDropdownRow, setActiveBatchDropdownRow] = useState(null);
   const [activeUnitDropdownRow, setActiveUnitDropdownRow] = useState(null);
   const [tempBatchData, setTempBatchData] = useState({ batchNo: '', expDate: '', mfgDate: '' });
+  const [isQuantityCalcOpen, setIsQuantityCalcOpen] = useState(false);
+  const [activeQuantityRow, setActiveQuantityRow] = useState(null);
   
   // Batch Settings
   const [batchSettings, setBatchSettings] = useState({
@@ -427,6 +430,13 @@ export function SalesInvoice() {
         size: product.size || ""
       };
       setRows(newRows);
+      
+      if (settings?.quantityCalculator) {
+        setTimeout(() => {
+          setActiveQuantityRow(index);
+          setIsQuantityCalcOpen(true);
+        }, 100);
+      }
     }
   };
 
@@ -575,7 +585,7 @@ export function SalesInvoice() {
 
   const effectiveDiscPercent = baseAmount > 0 ? ((totalRowDiscount / baseAmount) * 100).toFixed(2) : 0;
   const appliedDiscAmount = manualDiscAmount !== "" ? Number(manualDiscAmount) : totalRowDiscount;
-  const totalFreight = (parseFloat(manualFreightAmt) || 0) + (parseFloat(manualFreightAmt) || 0) * (parseFloat(manualFreightGst) || 0) / 100;
+  const totalFreight = !settings?.hideFreightCharge ? ((parseFloat(manualFreightAmt) || 0) + (parseFloat(manualFreightAmt) || 0) * (parseFloat(manualFreightGst) || 0) / 100) : 0;
   
   const tempFinalAmount = Math.max(0, baseAmount - appliedDiscAmount) + totalFreight + (isTaxIncluded ? 0 : totalGstAmount);
   
@@ -1535,42 +1545,44 @@ export function SalesInvoice() {
                </div>
              )}
 
-             <div className="flex justify-between items-start">
-                <span className="text-[13px] font-bold text-gray-800 mt-3">Fright Charges:</span>
-                <div className="w-[200px] flex gap-2">
-                  <div className="flex-1 relative mt-[18px]">
-                    <span className="absolute -top-[18px] left-0 text-[11px] font-bold text-gray-800">Amount</span>
-                    <div className="flex h-full">
-                      <input type="number" value={manualFreightAmt !== "" ? manualFreightAmt : "0"} onChange={(e) => setManualFreightAmt(e.target.value)} className="w-full min-w-0 border border-gray-300 border-r-0 rounded-l-[3px] px-2 py-1 text-[13px] outline-none bg-white text-right" />
-                      <button 
-                        onClick={() => {
-                          const addAmt = parseFloat(window.prompt("Enter amount to add to Freight Charges:", "0"));
-                          if (!isNaN(addAmt) && addAmt > 0) {
-                            setManualFreightAmt(String((parseFloat(manualFreightAmt) || 0) + addAmt));
-                          }
-                        }}
-                        className="bg-[#e9ecef] border border-gray-300 border-l-0 px-2 rounded-r-[3px] flex items-center justify-center hover:bg-gray-200 transition-colors text-gray-700 font-bold"
+              {!settings?.hideFreightCharge && (
+                <div className="flex justify-between items-start">
+                  <span className="text-[13px] font-bold text-gray-800 mt-3">Fright Charges:</span>
+                  <div className="w-[200px] flex gap-2">
+                    <div className="flex-1 relative mt-[18px]">
+                      <span className="absolute -top-[18px] left-0 text-[11px] font-bold text-gray-800">Amount</span>
+                      <div className="flex h-full">
+                        <input type="number" value={manualFreightAmt !== "" ? manualFreightAmt : "0"} onChange={(e) => setManualFreightAmt(e.target.value)} className="w-full min-w-0 border border-gray-300 border-r-0 rounded-l-[3px] px-2 py-1 text-[13px] outline-none bg-white text-right" />
+                        <button 
+                          onClick={() => {
+                            const addAmt = parseFloat(window.prompt("Enter amount to add to Freight Charges:", "0"));
+                            if (!isNaN(addAmt) && addAmt > 0) {
+                              setManualFreightAmt(String((parseFloat(manualFreightAmt) || 0) + addAmt));
+                            }
+                          }}
+                          className="bg-[#e9ecef] border border-gray-300 border-l-0 px-2 rounded-r-[3px] flex items-center justify-center hover:bg-gray-200 transition-colors text-gray-700 font-bold"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex-1 relative mt-[18px]">
+                      <span className="absolute -top-[18px] left-0 text-[11px] font-bold text-gray-800">Gst %</span>
+                      <select 
+                        value={manualFreightGst !== "" ? manualFreightGst : "0"} 
+                        onChange={(e) => setManualFreightGst(e.target.value)} 
+                        className="w-full min-w-0 border border-gray-300 rounded-[3px] px-0 py-1 text-[13px] outline-none bg-white text-center"
                       >
-                        +
-                      </button>
+                        <option value="0">0%</option>
+                        <option value="5">5%</option>
+                        <option value="12">12%</option>
+                        <option value="18">18%</option>
+                        <option value="28">28%</option>
+                      </select>
                     </div>
                   </div>
-                  <div className="flex-1 relative mt-[18px]">
-                    <span className="absolute -top-[18px] left-0 text-[11px] font-bold text-gray-800">Gst %</span>
-                    <select 
-                      value={manualFreightGst !== "" ? manualFreightGst : "0"} 
-                      onChange={(e) => setManualFreightGst(e.target.value)} 
-                      className="w-full min-w-0 border border-gray-300 rounded-[3px] px-0 py-1 text-[13px] outline-none bg-white text-center"
-                    >
-                      <option value="0">0%</option>
-                      <option value="5">5%</option>
-                      <option value="12">12%</option>
-                      <option value="18">18%</option>
-                      <option value="28">28%</option>
-                    </select>
-                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="flex justify-between items-start">
                 <span className="text-[13px] font-bold text-gray-800 mt-3">TCS:</span>
@@ -1952,6 +1964,41 @@ export function SalesInvoice() {
         }}
         products={products}
       />
+
+      {isQuantityCalcOpen && activeQuantityRow !== null && (
+        <TextileQuantityCalculatorModal
+          isOpen={isQuantityCalcOpen}
+          onClose={() => {
+            setIsQuantityCalcOpen(false);
+            setActiveQuantityRow(null);
+          }}
+          initialData={{
+             productName: rows[activeQuantityRow]?.productName || products.find(p => p.id === parseInt(rows[activeQuantityRow]?.productId))?.name || 'Unknown Item',
+             hsn: rows[activeQuantityRow]?.hsn,
+             rollQty: rows[activeQuantityRow]?.rollQty,
+             meterPerRoll: rows[activeQuantityRow]?.meterPerRoll,
+             qty: rows[activeQuantityRow]?.qty,
+             price: rows[activeQuantityRow]?.price,
+             disc1: rows[activeQuantityRow]?.disc1,
+             taxRate: rows[activeQuantityRow]?.taxRate,
+          }}
+          onSave={(calcData) => {
+             const newRows = [...rows];
+             newRows[activeQuantityRow] = {
+               ...newRows[activeQuantityRow],
+               rollQty: calcData.rollQty,
+               meterPerRoll: calcData.meterPerRoll,
+               qty: calcData.qty,
+               price: calcData.price,
+               disc1: calcData.disc1,
+               taxRate: calcData.taxRate,
+             };
+             setRows(newRows);
+             setIsQuantityCalcOpen(false);
+             setActiveQuantityRow(null);
+          }}
+        />
+      )}
     </div>
   );
 }

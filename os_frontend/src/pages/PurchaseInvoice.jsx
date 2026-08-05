@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   X, Search, Calendar, DownloadCloud, RefreshCw, PlusSquare,
-  Edit, Check, Printer, ChevronDown, PlusCircle, Grip, Trash2, Image, Settings, PauseCircle, Filter, SlidersHorizontal
+  Edit, Check, Printer, ChevronDown, PlusCircle, Grip, Trash2, Image, Settings, PauseCircle, Filter, SlidersHorizontal, Calculator
 } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
 import apiClient from '../api/apiClient';
@@ -12,6 +12,7 @@ import { SupplierSelectDropdown } from '../components/SupplierSelectDropdown';
 import { PartyMasterModal } from '../components/PartyMasterModal';
 import { ImportInvoiceAIModal } from '../components/ImportInvoiceAIModal';
 import { PaymentStatusModal } from '../components/PaymentStatusModal';
+import { TextileQuantityCalculatorModal } from '../components/TextileQuantityCalculatorModal';
 
 // Inline Youtube SVG to avoid lucide-react export issues
 const YoutubeIcon = ({ className }) => (
@@ -88,6 +89,9 @@ export function PurchaseInvoice() {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isPaymentStatusModalOpen, setIsPaymentStatusModalOpen] = useState(false);
   const [heldCompanies, setHeldCompanies] = useState([]);
+  
+  const [isQuantityCalcOpen, setIsQuantityCalcOpen] = useState(false);
+  const [activeQuantityRow, setActiveQuantityRow] = useState(null);
 
   useEffect(() => {
     if (selectedSupplierId) {
@@ -327,6 +331,13 @@ export function PurchaseInvoice() {
       };
       setRows(newRows);
       fetchAvailableBatches(product.id, index);
+      
+      if (settings.quantityCalculator) {
+        setTimeout(() => {
+          setActiveQuantityRow(index);
+          setIsQuantityCalcOpen(true);
+        }, 100);
+      }
     }
   };
 
@@ -1595,6 +1606,41 @@ export function PurchaseInvoice() {
         dueAmount={customerStats?.dueAmount || 0}
         onSaveSuccess={handleFinalSaveWithPayment}
       />
+
+      {isQuantityCalcOpen && activeQuantityRow !== null && (
+        <TextileQuantityCalculatorModal
+          isOpen={isQuantityCalcOpen}
+          onClose={() => {
+            setIsQuantityCalcOpen(false);
+            setActiveQuantityRow(null);
+          }}
+          initialData={{
+             productName: rows[activeQuantityRow]?.productName || products.find(p => p.id === parseInt(rows[activeQuantityRow]?.productId))?.name || 'Unknown Item',
+             hsn: rows[activeQuantityRow]?.hsn,
+             rollQty: rows[activeQuantityRow]?.rollQty,
+             meterPerRoll: rows[activeQuantityRow]?.meterPerRoll,
+             qty: rows[activeQuantityRow]?.qty,
+             price: rows[activeQuantityRow]?.price,
+             disc1: rows[activeQuantityRow]?.disc1,
+             taxRate: rows[activeQuantityRow]?.taxRate,
+          }}
+          onSave={(calcData) => {
+             const newRows = [...rows];
+             newRows[activeQuantityRow] = {
+               ...newRows[activeQuantityRow],
+               rollQty: calcData.rollQty,
+               meterPerRoll: calcData.meterPerRoll,
+               qty: calcData.qty,
+               price: calcData.price,
+               disc1: calcData.disc1,
+               taxRate: calcData.taxRate,
+             };
+             setRows(newRows);
+             setIsQuantityCalcOpen(false);
+             setActiveQuantityRow(null);
+          }}
+        />
+      )}
     </div>
   );
 }

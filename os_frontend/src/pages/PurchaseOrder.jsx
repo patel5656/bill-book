@@ -29,6 +29,7 @@ import { PaymentStatusModal } from '../components/PaymentStatusModal';
 import { SupplierSelectDropdown } from '../components/SupplierSelectDropdown';
 import { PartyMasterModal } from '../components/PartyMasterModal';
 import { useSettings } from '../context/SettingsContext';
+import { TextileQuantityCalculatorModal } from '../components/TextileQuantityCalculatorModal';
 
 // Inline Youtube SVG to avoid lucide-react export issues
 const YoutubeIcon = ({ className }) => (
@@ -56,7 +57,11 @@ export function PurchaseOrder() {
   const [manualDiscAmount, setManualDiscAmount] = useState('');
   const [manualFreightAmt, setManualFreightAmt] = useState('');
   const [manualFreightGst, setManualFreightGst] = useState('');
+  const [manualTcsPercent, setManualTcsPercent] = useState('');
+  const [manualTcsAmount, setManualTcsAmount] = useState('');
   const [showSummaryDiscDropdown, setShowSummaryDiscDropdown] = useState(false);
+  const [isQuantityCalcOpen, setIsQuantityCalcOpen] = useState(false);
+  const [activeQuantityRow, setActiveQuantityRow] = useState(null);
 
   useEffect(() => {
     if (selectedCustomerId) {
@@ -253,6 +258,8 @@ export function PurchaseOrder() {
       subTotal: grandBaseAmount,
       totalDiscount: appliedDiscAmount,
       freightCharges: totalFreight,
+      tcsPercent: Number(manualTcsPercent) || 0,
+      tcsAmount: Number(manualTcsAmount) || 0,
       totalAmount: grandFinalAmount,
       items: validItems,
       paymentDetails: paymentRows || []
@@ -303,6 +310,8 @@ export function PurchaseOrder() {
       subTotal: grandBaseAmount,
       totalDiscount: appliedDiscAmount,
       freightCharges: totalFreight,
+      tcsPercent: Number(manualTcsPercent) || 0,
+      tcsAmount: Number(manualTcsAmount) || 0,
       totalAmount: grandFinalAmount,
       items: validItems,
     };
@@ -319,6 +328,8 @@ export function PurchaseOrder() {
       setManualDiscAmount('');
       setManualFreightAmt('');
       setManualFreightGst('');
+      setManualTcsPercent('');
+      setManualTcsAmount('');
     } catch (error) {
       console.error(error);
       const errMsg = error?.response?.data?.error || error?.response?.data?.message || 'Failed to hold Purchase Order.';
@@ -495,6 +506,13 @@ export function PurchaseOrder() {
       };
       setRows(newRows);
       fetchAvailableBatches(product.id, index);
+      
+      if (settings?.quantityCalculator) {
+        setTimeout(() => {
+          setActiveQuantityRow(index);
+          setIsQuantityCalcOpen(true);
+        }, 100);
+      }
     }
   };
 
@@ -593,7 +611,9 @@ export function PurchaseOrder() {
   const appliedDiscAmount = (manualDiscAmount !== "" && !settings?.hideTotalDiscount) ? Number(manualDiscAmount) : (settings?.showDiscount !== false ? grandTotalDiscAmount : 0);
   const totalFreight = !settings?.hideFreightCharge ? ((parseFloat(manualFreightAmt) || 0) + (parseFloat(manualFreightAmt) || 0) * (parseFloat(manualFreightGst) || 0) / 100) : 0;
   
-  const grandFinalAmount = Math.max(0, grandBaseAmount - appliedDiscAmount) + totalFreight;
+  const amountBeforeTcs = Math.max(0, grandBaseAmount - appliedDiscAmount) + totalFreight;
+  const tcsAmount = manualTcsAmount !== "" ? Number(manualTcsAmount) : 0;
+  const grandFinalAmount = amountBeforeTcs + tcsAmount;
 
   const allColumnIds = [
     'sno', 'productCode', 'brand', 'product', 'batch', 'qty',
@@ -1190,7 +1210,40 @@ export function PurchaseOrder() {
                </div>
              )}
 
-             <div className="flex items-center justify-between mt-1">
+              <div className="flex justify-between items-start mt-2">
+                <span className="text-[13px] font-bold text-gray-800 mt-3">TCS:</span>
+                <div className="w-[200px] flex gap-2">
+                  <div className="flex-1 relative mt-[18px]">
+                    <span className="absolute -top-[18px] left-0 text-[11px] font-bold text-gray-800">TCS %</span>
+                    <input 
+                      type="number" 
+                      value={manualTcsPercent !== "" ? manualTcsPercent : ""}
+                      placeholder="0"
+                      onChange={(e) => {
+                        setManualTcsPercent(e.target.value);
+                        if (e.target.value) {
+                          setManualTcsAmount((amountBeforeTcs * Number(e.target.value) / 100).toFixed(2));
+                        } else {
+                          setManualTcsAmount('');
+                        }
+                      }}
+                      className="w-full min-w-0 border border-gray-300 rounded-[3px] px-2 py-1 text-[13px] outline-none bg-white text-center text-blue-700 font-bold" 
+                    />
+                  </div>
+                  <div className="flex-1 relative mt-[18px]">
+                    <span className="absolute -top-[18px] left-0 text-[11px] font-bold text-gray-800">TCS Amount</span>
+                    <input 
+                      type="number" 
+                      value={manualTcsAmount !== "" ? manualTcsAmount : ""}
+                      placeholder="0.00"
+                      onChange={(e) => setManualTcsAmount(e.target.value)}
+                      className="w-full min-w-0 border border-gray-300 rounded-[3px] px-2 py-1 text-[13px] outline-none bg-white text-center text-blue-700 font-bold" 
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between mt-1">
                <span className="text-[13px] font-bold text-gray-800">Final Amount:</span>
                <div className="w-[200px] bg-[#e9ecef] min-w-0 border border-gray-300 rounded-[3px] px-3 py-1 text-[14px] text-[#28a745] font-bold text-right shadow-sm border-[#28a745]">
                  {grandFinalAmount.toFixed(2)}
@@ -1436,6 +1489,41 @@ export function PurchaseOrder() {
         finalAmount={grandFinalAmount}
         onSaveSuccess={handleFinalSaveWithPayment}
       />
+      
+      {isQuantityCalcOpen && activeQuantityRow !== null && (
+        <TextileQuantityCalculatorModal
+          isOpen={isQuantityCalcOpen}
+          onClose={() => {
+            setIsQuantityCalcOpen(false);
+            setActiveQuantityRow(null);
+          }}
+          initialData={{
+             productName: rows[activeQuantityRow]?.productName || products.find(p => p.id === parseInt(rows[activeQuantityRow]?.productId))?.name || 'Unknown Item',
+             hsn: rows[activeQuantityRow]?.hsn,
+             rollQty: rows[activeQuantityRow]?.rollQty,
+             meterPerRoll: rows[activeQuantityRow]?.meterPerRoll,
+             qty: rows[activeQuantityRow]?.qty,
+             price: rows[activeQuantityRow]?.price,
+             disc1: rows[activeQuantityRow]?.disc1,
+             taxRate: rows[activeQuantityRow]?.gstRate,
+          }}
+          onSave={(calcData) => {
+             const newRows = [...rows];
+             newRows[activeQuantityRow] = {
+               ...newRows[activeQuantityRow],
+               rollQty: calcData.rollQty,
+               meterPerRoll: calcData.meterPerRoll,
+               qty: calcData.qty,
+               price: calcData.price,
+               disc1: calcData.disc1,
+               gstRate: calcData.taxRate,
+             };
+             setRows(newRows);
+             setIsQuantityCalcOpen(false);
+             setActiveQuantityRow(null);
+          }}
+        />
+      )}
     </>
   );
 }
