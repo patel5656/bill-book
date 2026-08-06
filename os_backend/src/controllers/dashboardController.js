@@ -56,12 +56,12 @@ exports.getMetrics = async (req, res) => {
     });
     const todayPurchase = purchaseAgg._sum.totalAmount || 0;
 
-    // Stock
-    const stockAgg = await prisma.product.aggregate({
-      _sum: { stock: true },
-      where: { companyId }
+    // Stock Value
+    const allProductsValue = await prisma.product.findMany({
+      where: { companyId, deletedAt: null },
+      select: { stock: true, price: true }
     });
-    const currentStockStatus = stockAgg._sum.stock || 0;
+    const currentStockStatus = allProductsValue.reduce((sum, p) => sum + ((p.stock || 0) * (p.price || 0)), 0);
 
     // Outstanding
     const custOutAgg = await prisma.customer.aggregate({

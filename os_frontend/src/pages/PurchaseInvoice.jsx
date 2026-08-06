@@ -649,7 +649,8 @@ export function PurchaseInvoice() {
         ram: r.ram,
         storage: r.storage,
         color: r.color
-      }))
+      })),
+      paymentDetails: paymentRows || []
     };
 
     try {

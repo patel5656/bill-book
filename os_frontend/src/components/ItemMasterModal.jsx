@@ -301,7 +301,17 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
         } catch (e) { setQtySlabs([]); }
         try {
           const sub = typeof editData.subItems === 'string' ? JSON.parse(editData.subItems) : editData.subItems;
-          setSubItemsList(Array.isArray(sub) ? sub : []);
+          const parsedSubItems = Array.isArray(sub) ? sub : [];
+          setSubItemsList(parsedSubItems);
+
+          if ((!editData.mrp || editData.mrp === '0' || editData.mrp === 0) && parsedSubItems.length > 0) {
+            const firstWithMrp = parsedSubItems.find(s => s.mrp > 0);
+            if (firstWithMrp) setMrp(firstWithMrp.mrp.toString());
+          }
+          if ((!editData.price || editData.price === '0' || editData.price === 0) && parsedSubItems.length > 0) {
+            const firstWithPrice = parsedSubItems.find(s => s.price > 0);
+            if (firstWithPrice) setPrice(firstWithPrice.price.toString());
+          }
         } catch (e) { setSubItemsList([]); }
       } else {
         setName(''); setSku(''); setCategory(''); setBrand(''); setMrp(''); setPrice(''); setQty(''); setDescription(''); setBarcode(''); setIsActive(true); setDynamicValues({}); setEnableImei(false);
@@ -489,8 +499,8 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
       brand: brand || '',
       sku: sku || `SKU${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`,
       barcode: barcode || Math.floor(Math.random() * 1000000000).toString(),
-      mrp: mrp || '0',
-      price: price || '0',
+      mrp: (mrp && mrp !== '0') ? mrp : (subItemsList.find(s => s.mrp > 0)?.mrp?.toString() || '0'),
+      price: (price && price !== '0') ? price : (subItemsList.find(s => s.price > 0)?.price?.toString() || '0'),
       qty: qty || '0',
       description: description,
       status: isActive ? 'Active' : 'Inactive',
@@ -1705,6 +1715,11 @@ export function ItemMasterModal({ isOpen, onClose, onSave, editData, products = 
                         } else {
                           setSubItemsList(prev => [...prev, ...newVariants]);
                         }
+                        
+                        // Sync variant MRP and Sale Rate with the main item properly
+                        if (mrpVal > 0) setMrp(mrpVal.toString());
+                        if (priceVal > 0) setPrice(priceVal.toString());
+
                         setVariantInput({ size: '', color: '', qty: '', barcode: '', mrp: '', price: '' });
                       }}
                       className="bg-[#28a745] hover:bg-[#218838] text-white text-[12px] font-bold py-1.5 px-4 rounded-[3px] shadow-sm transition-colors"

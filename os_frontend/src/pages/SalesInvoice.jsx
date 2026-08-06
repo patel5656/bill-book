@@ -767,7 +767,9 @@ export function SalesInvoice() {
       offerId: selectedOffer ? selectedOffer.id : null,
       redeemedPoints: effectiveRedeemed,
       loyaltyDiscountValue: offerDiscountAmount + effectiveRedeemed,
-      paymentDetails: paymentDetails || []
+      paymentDetails: paymentDetails?.paymentRows || paymentDetails || [],
+      salesPerson: paymentDetails?.salesPerson || '',
+      commission: paymentDetails?.commission || ''
     };
 
     try {

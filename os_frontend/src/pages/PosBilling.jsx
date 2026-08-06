@@ -234,14 +234,13 @@ export function PosBilling() {
     }));
   }, [paymentMode, isWholesale]);
 
-  // --- Search Barcode Handlers ---
   const handleBarcodeChange = (e) => {
     const text = e.target.value;
     setBarcodeInput(text);
     
     if (!text.trim()) {
-      setProductSuggestions([]);
-      setShowProductSuggestions(false);
+      setProductSuggestions(products);
+      setShowProductSuggestions(true);
       return;
     }
 
@@ -249,8 +248,8 @@ export function PosBilling() {
 
     const filtered = products
       .filter(p => 
-        (p.name && p.name.toLowerCase().startsWith(query)) || 
-        (p.barcode && p.barcode.toLowerCase().startsWith(query))
+        (p.name && p.name.toLowerCase().includes(query)) || 
+        (p.barcode && p.barcode.toLowerCase().includes(query))
       )
       .sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
     
@@ -519,7 +518,7 @@ export function PosBilling() {
   const effectiveRedeemed = redeemedPoints + (useEarnedPoints ? totalEarnedPoints : 0);
   
   const finalAmount = Math.max(0, subtotal - discountAmount - offerDiscountAmount - effectiveRedeemed);
-  const netPayableUI = Math.max(0, subtotal - offerDiscountAmount - effectiveRedeemed);
+  const netPayableUI = Math.max(0, subtotal - discountAmount - offerDiscountAmount - effectiveRedeemed);
   const totalItems = cart.reduce((acc, item) => acc + item.qty, 0);
 
   return (
@@ -565,7 +564,12 @@ export function PosBilling() {
                   value={barcodeInput}
                   onChange={handleBarcodeChange}
                   onBlur={() => setTimeout(() => setShowProductSuggestions(false), 300)}
-                  onFocus={() => { if (barcodeInput.trim()) setShowProductSuggestions(true) }}
+                  onFocus={() => { 
+                    if (!barcodeInput.trim()) {
+                      setProductSuggestions(products);
+                    }
+                    setShowProductSuggestions(true);
+                  }}
                   placeholder="Scan Barcode or Search Product (F3)"
                   className="w-full border-2 border-[#4F46E5] rounded-[4px] px-3 py-2 text-[14px] font-medium outline-none pr-10 shadow-sm"
                   autoComplete="off"
@@ -977,6 +981,15 @@ export function PosBilling() {
               <button onClick={() => {
                 setIsPrintModalOpen(false);
                 setCart([]); // Clear cart after print
+                setCustomerName('');
+                setCustomerId(null);
+                setCustomerPoints(0);
+                setRedeemedPoints(0);
+                setUseEarnedPoints(false);
+                setPaymentMode('Cash');
+                setBillDiscount(0);
+                setSelectedOffer(null);
+                setSplitAmounts({ Cash: '', Card: '', UPI: '', Credit: '' });
               }} className="text-gray-500 hover:text-red-500">
                 <X className="w-5 h-5" />
               </button>
@@ -1085,6 +1098,15 @@ export function PosBilling() {
                   window.print();
                   setIsPrintModalOpen(false);
                   setCart([]);
+                  setCustomerName('');
+                  setCustomerId(null);
+                  setCustomerPoints(0);
+                  setRedeemedPoints(0);
+                  setUseEarnedPoints(false);
+                  setPaymentMode('Cash');
+                  setBillDiscount(0);
+                  setSelectedOffer(null);
+                  setSplitAmounts({ Cash: '', Card: '', UPI: '', Credit: '' });
                 }}
                 className="flex-1 bg-[#4F46E5] text-white py-2 rounded-[4px] font-bold text-[13px] flex items-center justify-center gap-2 hover:bg-[#4338ca]"
               >
@@ -1128,10 +1150,46 @@ export function PosBilling() {
       <ItemMasterModal 
         isOpen={isItemModalOpen}
         onClose={() => setIsItemModalOpen(false)}
-        onSave={(newItem) => {
-          setProducts(prev => [newItem, ...prev]);
-          if (newItem.isQuickItem) {
-            setQuickItems(prev => [newItem, ...prev]);
+        onSave={async (newItem) => {
+          try {
+            if (newItem.category && newItem.category.trim() !== '') {
+              const catRes = await apiClient.get('/categories');
+              const exists = (catRes.data?.data || []).some(
+                c => c.name.toLowerCase() === newItem.category.trim().toLowerCase()
+              );
+              if (!exists) {
+                await apiClient.post('/categories', {
+                  name: newItem.category.trim(),
+                  purchaseDiscount: 0,
+                  saleDiscount: 0,
+                  isActive: true,
+                  attributes: []
+                });
+              }
+            }
+
+            const payload = {
+              ...newItem,
+              sku: newItem.sku || `SKU${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`,
+              price: parseFloat(newItem.price) || 0,
+              mrp: parseFloat(newItem.mrp) || 0,
+              stock: parseInt(newItem.qty) || 0,
+            };
+
+            const res = await apiClient.post('/products', payload);
+            if (res.data.success) {
+              const savedProduct = res.data.data;
+              savedProduct.qty = savedProduct.stock;
+              savedProduct.hasBom = Boolean(savedProduct.hasBom);
+              savedProduct.synced = true;
+              setProducts(prev => [savedProduct, ...prev]);
+              if (newItem.isQuickItem) {
+                setQuickItems(prev => [savedProduct, ...prev]);
+              }
+            }
+          } catch (error) {
+            console.error('Failed to save product from POS:', error);
+            alert('Failed to save product');
           }
         }}
       />

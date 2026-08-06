@@ -50,11 +50,21 @@ export function CustomerLedger() {
   };
 
   const handlePrintEntry = (entry) => {
-    alert(`Printing entry: ${entry.id}`);
+    if (entry.voucherNo) {
+      window.open(`/bill/${entry.voucherNo}`, '_blank');
+    } else {
+      window.print();
+    }
   };
 
   const handleEditEntry = (entry) => {
-    alert(`Editing entry: ${entry.id}`);
+    if (entry.type === 'INVOICE') {
+      navigate(`/admin/sales-invoice?id=${entry.rawId}`);
+    } else if (entry.type === 'SALES_RETURN') {
+      navigate(`/admin/sales-return-invoice?id=${entry.rawId}`);
+    } else {
+      alert(`Editing ${entry.type} is not directly supported from Customer Ledger yet.`);
+    }
   };
 
   const handleDeleteEntry = async (entry) => {

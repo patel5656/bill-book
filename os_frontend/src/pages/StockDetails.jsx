@@ -495,11 +495,13 @@ export function StockDetails() {
                     </div>
                     
                     <div className="text-right">
-                      <div className="text-[13px] text-gray-600">Qty : <span className="font-bold text-gray-800">{item.stock} {item.baseUnit?.toLowerCase()}</span> <span className="text-gray-300 mx-1">|</span> value : <span className="font-bold text-gray-800">{formatAmount(item.stock * item.price).replace('₹', '')}</span></div>
-                      <div className="text-[12px] text-gray-500 mt-1 flex justify-end gap-3">
+                      <div className="text-[13px] text-gray-600">
                         {(item.qty != null || item.stock != null) && (
-                          <span>P.QTY : <span className="font-bold text-gray-700">{item.stock ?? item.qty} {item.purchaseUnit || item.baseUnit}</span></span>
+                          <>P.QTY : <span className="font-bold text-gray-800">{item.stock ?? item.qty} {item.purchaseUnit || item.baseUnit?.toLowerCase()}</span> <span className="text-gray-300 mx-1">|</span> </>
                         )}
+                        value : <span className="font-bold text-gray-800">{formatAmount(item.purchasePrice || 0).replace('₹', '')}</span>
+                      </div>
+                      <div className="text-[12px] text-gray-500 mt-1 flex justify-end gap-3">
                         {item.secOpeningQty != null && (
                           <span>S.QTY : <span className="font-bold text-gray-700">{item.secOpeningQty} {item.salesUnit}</span></span>
                         )}

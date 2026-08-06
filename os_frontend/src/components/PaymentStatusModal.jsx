@@ -3,10 +3,11 @@ import { X, Trash2, Edit, ChevronDown, Edit3, Plus } from 'lucide-react';
 import apiClient from '../api/apiClient';
 import { CashBankMasterModal } from './CashBankMasterModal';
 
-export function PaymentStatusModal({ isOpen, onClose, totalAmount = 0, dueAmount = 0, onSaveSuccess, isSales = false, salesPersons = [] }) {
+export function PaymentStatusModal({ isOpen, onClose, totalAmount = 0, dueAmount = 0, finalAmount = 0, onSaveSuccess, isSales = false, salesPersons = [] }) {
+  const billAmount = parseFloat(totalAmount) || parseFloat(finalAmount) || parseFloat(dueAmount) || 0;
   const [banks, setBanks] = useState([]);
   const [paymentRows, setPaymentRows] = useState([
-    { id: Date.now(), bankId: '', amount: totalAmount || 0, isCheque: false, chequeNo: '', chequeDate: '' }
+    { id: Date.now(), bankId: '', amount: billAmount, isCheque: false, chequeNo: '', chequeDate: '' }
   ]);
   const [openDropdownId, setOpenDropdownId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -19,13 +20,13 @@ export function PaymentStatusModal({ isOpen, onClose, totalAmount = 0, dueAmount
     if (isOpen) {
       fetchBanks();
       setPaymentRows([
-        { id: Date.now(), bankId: '', amount: totalAmount || 0, isCheque: false, chequeNo: '', chequeDate: '' }
+        { id: Date.now(), bankId: '', amount: billAmount, isCheque: false, chequeNo: '', chequeDate: '' }
       ]);
       setOpenDropdownId(null);
       setSalesPerson('');
       setCommission('');
     }
-  }, [isOpen, totalAmount]);
+  }, [isOpen, totalAmount, finalAmount, dueAmount]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -186,7 +187,9 @@ export function PaymentStatusModal({ isOpen, onClose, totalAmount = 0, dueAmount
           
 
           <div className="flex justify-end mb-2">
-            <span className="text-red-600 font-bold text-[14px]">Due Amount :{dueAmount || 0}</span>
+            <span className="text-red-600 font-bold text-[14px]">
+              Due Amount : { (billAmount - paymentRows.reduce((sum, row) => sum + (parseFloat(row.amount) || 0), 0)).toFixed(2) }
+            </span>
           </div>
 
           {/* Table */}
