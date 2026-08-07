@@ -49,6 +49,8 @@ export function PosBilling() {
   const [lastInvoiceId, setLastInvoiceId] = useState(null);
   const [lastInvoiceNo, setLastInvoiceNo] = useState('');
   
+  const [isBillOnHold, setIsBillOnHold] = useState(false);
+  
   const [billDiscount, setBillDiscount] = useState(() => {
     const saved = localStorage.getItem('pos_billDiscount');
     return saved ? Number(saved) : 0;
@@ -421,41 +423,18 @@ export function PosBilling() {
   };
 
   const handleHoldBill = () => {
-    if (cart.length === 0) {
+    if (cart.length === 0 && !isBillOnHold) {
       alert("Cart is empty! Nothing to hold.");
       return;
     }
     
-    const heldBill = {
-      id: Date.now(),
-      date: new Date().toISOString(),
-      cart: [...cart],
-      customerName,
-      customerId,
-      customerPoints,
-      paymentMode,
-      billDiscount,
-      splitAmounts,
-      isWholesale
-    };
-    
-    const existingHeldBills = JSON.parse(localStorage.getItem('pos_heldBills') || '[]');
-    existingHeldBills.push(heldBill);
-    localStorage.setItem('pos_heldBills', JSON.stringify(existingHeldBills));
-    
-    alert(`Bill Hold Successfully! (Total ${cart.length} items)`);
-    
-    // Clear current POS
-    setCart([]);
-    setCustomerName('');
-    setCustomerId(null);
-    setCustomerPoints(0);
-    setRedeemedPoints(0);
-    setUseEarnedPoints(false);
-    setPaymentMode('Cash');
-    setBillDiscount(0);
-    setSelectedOffer(null);
-    setSplitAmounts({ Cash: '', Card: '', UPI: '', Credit: '' });
+    if (isBillOnHold) {
+      setIsBillOnHold(false);
+      alert("Bill restored from Hold.");
+    } else {
+      setIsBillOnHold(true);
+      alert("Bill placed on Hold.");
+    }
   };
 
   const isOfferApplicable = (offer, currentCart) => {
@@ -533,6 +512,7 @@ export function PosBilling() {
             <h2 className="text-white font-bold text-[16px] flex items-center gap-2">
               <ScanBarcode className="w-5 h-5" /> 
               Point of Sale (POS)
+              {isBillOnHold && <span className="ml-2 bg-[#ffc107] text-gray-900 text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wider font-extrabold shadow-sm">ON HOLD</span>}
             </h2>
             <div className="flex items-center gap-4">
               <div 
@@ -653,8 +633,8 @@ export function PosBilling() {
               )}
             </div>
             
-            <button onClick={handleHoldBill} className="bg-[#ffc107] hover:bg-[#e0a800] text-gray-900 px-4 py-2 rounded-[4px] text-[13px] font-bold shadow-sm flex items-center gap-1.5 transition-colors">
-              <PauseCircle className="w-4 h-4" /> Hold Bill
+            <button onClick={handleHoldBill} className={`px-4 py-2 rounded-[4px] text-[13px] font-bold shadow-sm flex items-center gap-1.5 transition-colors ${isBillOnHold ? 'bg-[#17a2b8] hover:bg-[#138496] text-white' : 'bg-[#ffc107] hover:bg-[#e0a800] text-gray-900'}`}>
+              <PauseCircle className="w-4 h-4" /> {isBillOnHold ? 'Unhold Bill' : 'Hold Bill'}
             </button>
           </div>
 

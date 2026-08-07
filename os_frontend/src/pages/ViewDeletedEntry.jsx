@@ -3,7 +3,7 @@ import { cn } from '../utils';
 import apiClient from '../api/apiClient';
 
 export function ViewDeletedEntry() {
-  const [dateFilter, setDateFilter] = useState('All Time');
+  const [dateFilter, setDateFilter] = useState('Custom');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [searchByActive, setSearchByActive] = useState(true);
@@ -39,16 +39,14 @@ export function ViewDeletedEntry() {
         const yesterday = new Date(today);
         yesterday.setDate(yesterday.getDate() - 1);
         if (d < yesterday || d >= today) return false;
-      } else if (dateFilter === 'This Week') {
-        const thisWeek = new Date(today);
-        thisWeek.setDate(thisWeek.getDate() - today.getDay());
-        if (d < thisWeek) return false;
-      } else if (dateFilter === 'Last Week') {
-        const lastWeekStart = new Date(today);
-        lastWeekStart.setDate(lastWeekStart.getDate() - today.getDay() - 7);
-        const lastWeekEnd = new Date(today);
-        lastWeekEnd.setDate(lastWeekEnd.getDate() - today.getDay());
-        if (d < lastWeekStart || d >= lastWeekEnd) return false;
+      } else if (dateFilter === 'Last 7 Days') {
+        const last7 = new Date(today);
+        last7.setDate(last7.getDate() - 7);
+        if (d < last7) return false;
+      } else if (dateFilter === 'Last 30 Days') {
+        const last30 = new Date(today);
+        last30.setDate(last30.getDate() - 30);
+        if (d < last30) return false;
       } else if (dateFilter === 'This Month') {
         if (d.getMonth() !== today.getMonth() || d.getFullYear() !== today.getFullYear()) return false;
       } else if (dateFilter === 'Last Month') {
@@ -144,6 +142,12 @@ export function ViewDeletedEntry() {
     }
   };
 
+  const formattedToday = new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  }).format(new Date()).replace(/ /g, '-');
+
   return (
     <div className="bg-white min-h-[calc(100vh-60px)] flex flex-col p-4">
       {/* Top Container with Border */}
@@ -199,21 +203,19 @@ export function ViewDeletedEntry() {
             <div className="flex flex-col gap-1.5 w-full sm:w-auto">
               <div className="flex justify-between items-center w-full sm:w-[250px]">
                 <label className="text-[13px] font-bold text-gray-800">Date</label>
+                <span className="text-[13px] font-bold text-[#17a2b8]">({formattedToday})</span>
               </div>
               <select
                 value={dateFilter}
                 onChange={(e) => setDateFilter(e.target.value)}
-                className="w-full sm:w-[250px] h-[30px] border border-gray-300 rounded-[3px] px-2 text-[13px] outline-none text-gray-800 bg-white"
+                className="w-full sm:w-[250px] h-[30px] border border-[#007bff] focus:ring-1 focus:ring-[#007bff] rounded-[3px] px-2 text-[13px] outline-none text-gray-800 bg-white"
               >
-                <option value="All Time">All Time</option>
                 <option value="Today">Today</option>
                 <option value="Yesterday">Yesterday</option>
-                <option value="This Week">This Week</option>
-                <option value="Last Week">Last Week</option>
-                <option value="This Month">This Month</option>
+                <option value="Last 7 Days">Last 7 Days</option>
+                <option value="Last 30 Days">Last 30 Days</option>
                 <option value="Last Month">Last Month</option>
-                <option value="This Quarter">This Quarter</option>
-                <option value="This Year">This Year</option>
+                <option value="This Month">This Month</option>
                 <option value="Custom">Custom Range</option>
               </select>
             </div>

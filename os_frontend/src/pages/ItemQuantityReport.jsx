@@ -4,6 +4,7 @@ import { X, Filter, Upload, BarChart2 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import apiClient from '../api/apiClient';
+import { ProductSelectDropdown } from '../components/ProductSelectDropdown';
 
 export function ItemQuantityReport() {
   const { id } = useParams();
@@ -11,16 +12,33 @@ export function ItemQuantityReport() {
   const [reportData, setReportData] = useState({ product: null, transactions: [], openingStock: 0 });
   const [loading, setLoading] = useState(true);
   const [searchParty, setSearchParty] = useState('');
+  const [products, setProducts] = useState([]);
+
+  useEffect(() => {
+    fetchProducts();
+  }, []);
 
   useEffect(() => {
     if (id && id !== '0') {
       fetchReport();
     } else {
       setLoading(false);
+      setReportData({ product: null, transactions: [], openingStock: 0 });
     }
   }, [id]);
 
+  const fetchProducts = async () => {
+    try {
+      const res = await apiClient.get('/products');
+      const allProds = res.data.products || res.data.data || res.data;
+      setProducts(allProds || []);
+    } catch (error) {
+      console.error('Error fetching products:', error);
+    }
+  };
+
   const fetchReport = async () => {
+    setLoading(true);
     try {
       const res = await apiClient.get(`/products/${id}/quantity-report`);
       if (res.data.success) {
@@ -100,22 +118,35 @@ export function ItemQuantityReport() {
       </div>
 
       <div className="flex-1 flex flex-col p-4">
-        {/* Search Header */}
-        <div className="bg-white border border-gray-200 rounded-[3px] shadow-sm mb-4">
-          <div className="flex w-full">
-            <div className="flex items-center px-3 border-r border-gray-200">
-              <Filter className="w-4 h-4 text-[#007bff]" strokeWidth={2.5} />
-            </div>
-            <select className="bg-white border-r border-gray-200 px-3 py-2 text-[13.5px] text-gray-600 outline-none w-[180px]">
-              <option>Party Name</option>
-            </select>
-            <input 
-              type="text" 
-              placeholder="Search for Party Name" 
-              value={searchParty}
-              onChange={(e) => setSearchParty(e.target.value)}
-              className="flex-1 px-3 py-2 text-[13.5px] outline-none text-gray-700 placeholder-gray-400"
-            />
+        {/* Product & Party Selection */}
+        <div className="bg-white border border-gray-200 rounded-[3px] shadow-sm mb-4 flex flex-col sm:flex-row gap-4 p-4">
+          <div className="flex-1">
+             <label className="text-[12px] font-bold text-gray-700 mb-1.5 block">Select Product</label>
+             <div className="border border-gray-300 rounded-[3px] h-[34px]">
+               <ProductSelectDropdown
+                 products={products}
+                 value={id === '0' ? '' : id}
+                 onChange={(newId) => navigate(`/admin/items_quantity_report/${newId || '0'}`)}
+                 onEdit={() => {}}
+                 onDelete={() => {}}
+                 searchMode="Product Name"
+               />
+             </div>
+          </div>
+          <div className="flex-1">
+             <label className="text-[12px] font-bold text-gray-700 mb-1.5 block">Search Party</label>
+             <div className="flex border border-gray-300 rounded-[3px] h-[34px] overflow-hidden">
+                <div className="flex items-center px-3 border-r border-gray-300 bg-gray-50">
+                  <Filter className="w-4 h-4 text-[#007bff]" strokeWidth={2.5} />
+                </div>
+                <input 
+                  type="text" 
+                  placeholder="Search for Party Name" 
+                  value={searchParty}
+                  onChange={(e) => setSearchParty(e.target.value)}
+                  className="flex-1 px-3 py-1.5 text-[13px] outline-none text-gray-700 placeholder-gray-400 bg-white"
+                />
+             </div>
           </div>
         </div>
 

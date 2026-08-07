@@ -45,6 +45,7 @@ export function StockPriceUpdate() {
         branch: 'swayam billing software', // Static per mock, no branch assigned in db initially
         purchasePrice: (p.purchasePrice || 0).toString(),
         qty: p.stock || 0,
+        sQty: p.secOpeningQty || 0,
         value: ((p.stock || 0) * (p.purchasePrice || 0)).toString(),
         mrp: (p.mrp || 0).toString(),
         creditSale: (p.creditSalePrice || 0).toString(),
@@ -236,7 +237,7 @@ export function StockPriceUpdate() {
   });
 
   return (
-    <div className="bg-[#f4f6f9] min-h-[calc(100vh-60px)] flex flex-col relative select-none">
+    <div className="bg-[#f4f6f9] h-[calc(100vh-60px)] flex flex-col relative select-none">
       
       {/* Top Indigo Bar */}
       <div className="bg-[#4F46E5] px-4 py-[6px] flex flex-wrap justify-between items-center gap-2 text-white h-[45px]">
@@ -297,9 +298,9 @@ export function StockPriceUpdate() {
         </div>
       </div>
 
-      <div className="flex-1 flex flex-col p-4 gap-4">
+      <div className="flex-1 flex flex-col p-4 gap-4 overflow-y-auto">
         {/* Search Header */}
-        <div className="bg-white border border-gray-200 rounded-[3px] p-4 shadow-sm">
+        <div className="bg-white border border-gray-200 rounded-[3px] p-4 shadow-sm shrink-0">
           <label className="text-[13px] font-bold text-gray-800 mb-1.5 block">Search Product</label>
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex flex-1 border border-gray-300 rounded-[3px] overflow-hidden">
@@ -346,103 +347,96 @@ export function StockPriceUpdate() {
         <div className="flex flex-col gap-4">
           {displayedProducts.length > 0 ? (
             displayedProducts.map((product) => (
-              <div key={product.id} className="bg-white border border-gray-200 rounded-[3px] p-4 shadow-sm flex flex-col gap-3">
-                {/* Product Info Row */}
-                <div className="flex flex-wrap justify-between items-start gap-4">
-                  <div className="flex flex-col gap-0.5">
-                    <h3 className="text-[14px] font-bold text-gray-800">
-                      #{product.id}. {product.name}
-                      {product.modified && (
-                        <span className="ml-2 bg-blue-100 text-[#007bff] text-[10px] font-bold px-1.5 py-0.5 rounded-[2px] select-none">
-                          Modified
-                        </span>
-                      )}
-                    </h3>
-                    <div className="text-[12.5px] text-gray-500 font-medium">
-                      {settings.showHSN && <>HSN : <span 
-                        onClick={() => {
-                          const newHsn = prompt("Enter HSN Code:", product.hsn === '+Add' ? '' : product.hsn);
-                          if (newHsn !== null) handleFieldChange(product.id, 'hsn', newHsn || '+Add');
-                        }}
-                        className="text-[#007bff] hover:underline cursor-pointer font-bold"
-                      >{product.hsn}</span> | </>}
-                      {settings.showGST && <>GST : <span className="font-bold">{product.gst}</span> | </>}
-                      {settings.showBranches && <>Branches : <span className="font-bold">{product.branch}</span></>}
-                    </div>
-                  </div>
+              <div key={product.id} className="bg-white border border-gray-200 rounded-[3px] p-3 shadow-sm flex flex-col gap-2.5">
+                {/* Top Row */}
+                <div className="flex flex-wrap justify-between items-center gap-4">
+                  <h3 className="text-[14.5px] font-bold text-[#1e293b]">
+                    #{product.id}. {product.name}
+                    {product.modified && (
+                      <span className="ml-2 bg-blue-100 text-[#007bff] text-[10px] font-bold px-1.5 py-0.5 rounded-[2px] select-none">
+                        Modified
+                      </span>
+                    )}
+                  </h3>
 
-                  <div className="flex items-center gap-4 text-[13px] font-semibold text-gray-800">
-                    {settings.showPurchasePrice && (
-                      <div className="flex items-center gap-1.5">
-                        <span>Purchase Price :</span>
+                  <div className="flex items-center gap-2 text-[13px] font-semibold text-[#334155]">
+                    <div className="flex items-center gap-1.5">
+                      <span>Purchase Price :</span>
+                      <div className="flex items-center border border-gray-400 rounded-[4px] h-[26px] overflow-hidden bg-white">
                         <input 
                           type="text" 
                           value={product.purchasePrice}
                           onChange={(e) => handleFieldChange(product.id, 'purchasePrice', e.target.value)}
-                          className="w-[70px] h-[26px] border border-gray-300 rounded-[3px] px-1.5 text-center text-[12.5px] outline-none"
+                          className="w-[45px] h-full px-1.5 text-center text-[13px] outline-none font-bold text-[#1e293b]"
                         />
                         {product.id === 1 && (
-                          <span className="border border-[#007bff] text-[#007bff] text-[10.5px] font-bold px-1 rounded-[2px] leading-none select-none">
+                          <span className="text-gray-400 text-[10.5px] font-medium pr-1.5 bg-white select-none">
                             +2 more
                           </span>
                         )}
                       </div>
-                    )}
-                    {(settings.showPurchasePrice && settings.showStockQty) && <div className="h-4 w-[1px] bg-gray-300"></div>}
-                    {settings.showStockQty && (
-                      <div>
-                        Qty : <span className="font-bold text-gray-700">{product.qty}</span> | value : <span className="font-bold text-gray-700">{product.value}</span>
-                      </div>
-                    )}
+                    </div>
+                    <span className="text-gray-300 mx-1">|</span>
+                    <div className="flex items-center gap-1">
+                      P.Qty : <span className="font-bold text-[#1e293b]">{product.qty}</span> <span className="text-gray-300 mx-1">|</span> S.Qty : <span className="font-bold text-[#1e293b]">{product.sQty}</span> <span className="text-gray-300 mx-1">|</span> value: <span className="font-bold text-[#1e293b]">{product.value}</span>
+                    </div>
                   </div>
                 </div>
 
-                {/* Price Fields Row */}
-                <div className="flex flex-wrap justify-end gap-3.5 border-t border-gray-100 pt-3">
-                  {settings.showMRP && (
-                    <div className="flex flex-col gap-1 w-[100px]">
-                      <label className="text-[11.5px] font-bold text-gray-500">MRP</label>
+                <div className="h-[1px] bg-gray-100 w-full my-0.5"></div>
+
+                {/* Bottom Row */}
+                <div className="flex flex-wrap justify-between items-center gap-4">
+                  <div className="text-[12.5px] text-gray-500 font-medium flex items-center gap-1.5">
+                    <span>HSN :</span> <span 
+                      onClick={() => {
+                        const newHsn = prompt("Enter HSN Code:", product.hsn === '+Add' ? '' : product.hsn);
+                        if (newHsn !== null) handleFieldChange(product.id, 'hsn', newHsn || '+Add');
+                      }}
+                      className="text-[#ef4444] hover:underline cursor-pointer font-medium"
+                    >{product.hsn}</span> <span className="text-gray-300 mx-0.5">|</span>
+                    <span>GST :</span> <span>{product.gst}</span> <span className="text-gray-300 mx-0.5">|</span>
+                    <span>Branches :</span> <span>{product.branch}</span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="relative w-[120px] mt-1.5">
+                      <label className="absolute -top-[7px] left-2 bg-white px-0.5 text-[10.5px] font-bold text-[#1e3a8a] leading-none">MRP</label>
                       <input 
                         type="text" 
                         value={product.mrp}
                         onChange={(e) => handleFieldChange(product.id, 'mrp', e.target.value)}
-                        className="h-[28px] border border-gray-300 rounded-[3px] px-2 text-[12.5px] text-right outline-none text-gray-700"
+                        className="w-full h-[30px] border border-[#cbd5e1] rounded-[3px] px-2.5 text-[13px] text-right outline-none text-gray-800 focus:border-blue-500"
                       />
                     </div>
-                  )}
-                  {settings.showCreditSalePrice && (
-                    <div className="flex flex-col gap-1 w-[100px]">
-                      <label className="text-[11.5px] font-bold text-gray-500">Credit Sale</label>
+                    <div className="relative w-[120px] mt-1.5">
+                      <label className="absolute -top-[7px] left-2 bg-white px-0.5 text-[10.5px] font-bold text-[#1e3a8a] leading-none">Credit Sale</label>
                       <input 
                         type="text" 
                         value={product.creditSale}
                         onChange={(e) => handleFieldChange(product.id, 'creditSale', e.target.value)}
-                        className="h-[28px] border border-gray-300 rounded-[3px] px-2 text-[12.5px] text-right outline-none text-gray-700"
+                        className="w-full h-[30px] border border-[#cbd5e1] rounded-[3px] px-2.5 text-[13px] text-right outline-none text-gray-800 focus:border-blue-500"
                       />
                     </div>
-                  )}
-                  {settings.showCashSalePrice && (
-                    <div className="flex flex-col gap-1 w-[100px]">
-                      <label className="text-[11.5px] font-bold text-gray-500">Cash Sale</label>
+                    <div className="relative w-[120px] mt-1.5">
+                      <label className="absolute -top-[7px] left-2 bg-white px-0.5 text-[10.5px] font-bold text-[#1e3a8a] leading-none">Cash Sale</label>
                       <input 
                         type="text" 
                         value={product.cashSale}
                         onChange={(e) => handleFieldChange(product.id, 'cashSale', e.target.value)}
-                        className="h-[28px] border border-gray-300 rounded-[3px] px-2 text-[12.5px] text-right outline-none text-gray-700"
+                        className="w-full h-[30px] border border-[#cbd5e1] rounded-[3px] px-2.5 text-[13px] text-right outline-none text-gray-800 focus:border-blue-500"
                       />
                     </div>
-                  )}
-                  {settings.showWholeSalePrice && (
-                    <div className="flex flex-col gap-1 w-[100px]">
-                      <label className="text-[11.5px] font-bold text-gray-500">Whole Sale</label>
+                    <div className="relative w-[120px] mt-1.5">
+                      <label className="absolute -top-[7px] left-2 bg-white px-0.5 text-[10.5px] font-bold text-[#1e3a8a] leading-none">Whole Sale</label>
                       <input 
                         type="text" 
                         value={product.wholeSale}
                         onChange={(e) => handleFieldChange(product.id, 'wholeSale', e.target.value)}
-                        className="h-[28px] border border-gray-300 rounded-[3px] px-2 text-[12.5px] text-right outline-none text-gray-700"
+                        className="w-full h-[30px] border border-[#cbd5e1] rounded-[3px] px-2.5 text-[13px] text-right outline-none text-gray-800 focus:border-blue-500"
                       />
                     </div>
-                  )}
+                  </div>
                 </div>
               </div>
             ))

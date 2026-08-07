@@ -199,7 +199,8 @@ exports.getTransactions = async (req, res) => {
   try {
     const whereClause = { 
       companyId,
-      type: type.toUpperCase()
+      type: type.toUpperCase(),
+      deletedAt: null
     };
 
     if (startDate && endDate) {
@@ -242,7 +243,8 @@ exports.getTransactionById = async (req, res) => {
     const invoice = await prisma.invoice.findFirst({
       where: {
         id: parseInt(id, 10),
-        companyId
+        companyId,
+        deletedAt: null
       },
       include: {
         customer: true,
@@ -269,11 +271,14 @@ exports.deleteTransaction = async (req, res) => {
   const companyId = req.user.companyId;
 
   try {
-    // Prisma will cascade delete InvoiceItems automatically
-    await prisma.invoice.delete({
+    // Soft delete the invoice so it goes to the recycle bin
+    await prisma.invoice.update({
       where: {
         id: parseInt(id, 10),
         companyId // ensure they only delete their own invoice
+      },
+      data: {
+        deletedAt: new Date()
       }
     });
 

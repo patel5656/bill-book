@@ -6,8 +6,12 @@ import {
   Plus, 
   X, 
   ArrowDownAZ,
-  Search
+  Search,
+  Eye,
+  Trash2,
+  Edit
 } from 'lucide-react';
+import { useSettings } from '../context/SettingsContext';
 import { CollectionReportModal } from '../components/CollectionReportModal';
 import { LoadingSheetModal } from '../components/LoadingSheetModal';
 import apiClient from '../api/apiClient';
@@ -15,6 +19,7 @@ import { updateTransactionStatus } from '../api/inventory';
 
 export function SalesReturnSummary() {
   const navigate = useNavigate();
+  const { formatAmount } = useSettings();
   const [isCollectionReportModalOpen, setIsCollectionReportModalOpen] = useState(false);
   const [isLoadingSheetModalOpen, setIsLoadingSheetModalOpen] = useState(false);
   const [invoices, setInvoices] = useState([]);
@@ -118,6 +123,17 @@ export function SalesReturnSummary() {
   const totalPaid = invoices.reduce((acc, curr) => acc + (curr.status === 'PAID' ? curr.totalAmount : 0), 0);
   const totalBalance = totalAmount - totalPaid;
 
+  const handleDeleteInvoice = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this invoice?")) return;
+    try {
+      await apiClient.delete(`/inventory/${id}`);
+      fetchInvoices();
+    } catch (err) {
+      console.error(err);
+      alert("Failed to delete invoice");
+    }
+  };
+
   return (
     <div className="bg-[#f8f9fa] min-h-[calc(100vh-45px)] flex flex-col p-3">
       <div className="bg-white rounded shadow-sm border border-gray-200 flex-1 flex flex-col overflow-hidden">
@@ -207,64 +223,102 @@ export function SalesReturnSummary() {
         <div className="bg-[#343a40] text-white flex flex-col sm:grid sm:grid-cols-3 text-center py-2 px-4 shadow-[0_4px_6px_-1px_rgba(0,0,0,0.1)]">
           <div className="flex flex-col items-center border-r border-gray-600">
             <span className="text-[15px] font-bold tracking-wider">TOTAL AMT:</span>
-            <span className="text-[18px] font-bold leading-none mt-0.5">₹{totalAmount.toFixed(2)}</span>
+            <span className="text-[18px] font-bold leading-none mt-0.5">{formatAmount(totalAmount)}</span>
           </div>
           <div className="flex flex-col items-center border-r border-gray-600">
             <span className="text-[15px] font-bold tracking-wider">TOTAL PAID:</span>
-            <span className="text-[18px] font-bold leading-none mt-0.5">₹{totalPaid.toFixed(2)}</span>
+            <span className="text-[18px] font-bold leading-none mt-0.5">{formatAmount(totalPaid)}</span>
           </div>
           <div className="flex flex-col items-center">
             <span className="text-[15px] font-bold tracking-wider">BALANCE:</span>
-            <span className="text-[18px] font-bold leading-none mt-0.5">₹{totalBalance.toFixed(2)}</span>
+            <span className="text-[18px] font-bold leading-none mt-0.5">{formatAmount(totalBalance)}</span>
           </div>
         </div>
 
-        {/* Table Body */}
-        <div className="flex-1 bg-white overflow-auto">
-          <table className="w-full text-left border-collapse">
-            <thead className="bg-[#f8f9fa] sticky top-0">
-              <tr>
-                <th className="px-4 py-3 text-[13px] font-bold text-gray-700 border-b border-gray-200">#</th>
-                <th className="px-4 py-3 text-[13px] font-bold text-gray-700 border-b border-gray-200">Invoice No</th>
-                <th className="px-4 py-3 text-[13px] font-bold text-gray-700 border-b border-gray-200">Customer Name</th>
-                <th className="px-4 py-3 text-[13px] font-bold text-gray-700 border-b border-gray-200">Date</th>
-                <th className="px-4 py-3 text-[13px] font-bold text-gray-700 border-b border-gray-200 text-right">Amount</th>
-                <th className="px-4 py-3 text-[13px] font-bold text-gray-700 border-b border-gray-200 text-center">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoices.map((row, idx) => (
-                <tr key={row.id} className="border-b border-gray-100 hover:bg-gray-50">
-                  <td className="px-4 py-3 text-[13px] text-gray-600">{idx + 1}</td>
-                  <td className="px-4 py-3 text-[13px] font-medium text-gray-800">{row.invoiceNo}</td>
-                  <td className="px-4 py-3 text-[14px] font-bold text-gray-900">{row.customer?.name || 'Cash'}</td>
-                  <td className="px-4 py-3 text-[13px] text-gray-600">{new Date(row.date).toLocaleDateString()}</td>
-                  <td className="px-4 py-3 text-[13px] font-bold text-gray-800 text-right">₹{(row.totalAmount || 0).toFixed(2)}</td>
-                  <td className="px-4 py-3 text-center">
-                    <div className="flex items-center justify-center gap-2">
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input 
-                          type="checkbox" 
-                          className="sr-only peer"
-                          checked={row.status === 'HOLD'}
-                          onChange={() => handleToggleHold(row)}
-                        />
-                        <div className="w-8 h-4 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-[#4F46E5]"></div>
-                      </label>
-                      <span className={`px-2 py-1 rounded text-[11px] font-bold tracking-wide ${row.status === 'UNHOLD' || row.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
-                        {row.status}
+        {/* Main Content Area */}
+        <div className="flex-1 bg-[#f0f2f5] overflow-auto custom-scrollbar p-3">
+          <div className="max-w-[1200px] mx-auto space-y-3">
+            {invoices.map((invoice, index) => {
+              const paidAmount = invoice.status === 'PAID' ? invoice.totalAmount : 0;
+              const balanceAmount = invoice.totalAmount - paidAmount;
+              const currentBalance = invoice.customer?.currentBalance || invoice.totalAmount;
+              const formatDisplayDate = (dateStr) => {
+                if (!dateStr) return '';
+                const d = new Date(dateStr);
+                if (isNaN(d.getTime())) return '';
+                return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
+              };
+              const formattedDate = formatDisplayDate(invoice.date);
+
+              return (
+                <div key={invoice.id} className="bg-white rounded-[5px] shadow-sm border border-gray-200 p-3">
+                  <div className="flex justify-between items-start">
+                    
+                    {/* Left Side */}
+                    <div className="flex flex-col">
+                      <div className="flex items-center gap-1.5 text-gray-500 mb-1">
+                        <span className="font-bold text-[14px] text-gray-800">{index + 1}.</span>
+                        <input type="checkbox" className="w-3.5 h-3.5 cursor-pointer rounded-sm border-gray-300" />
+                        <span className="text-[12.5px] ml-1">#Invoice No : {invoice.invoiceNo}</span>
+                      </div>
+                      <div className="text-[15px] font-medium text-gray-700 leading-tight">
+                        {invoice.customer?.name || 'Unknown Supplier'}
+                      </div>
+                      <div className="text-[12px] font-bold text-gray-800 mt-1">
+                        User : {invoice.user?.name || 'SUPERADMIN'}
+                      </div>
+                    </div>
+
+                    {/* Right Side */}
+                    <div className="flex flex-col items-end text-right">
+                      <span className="text-[12.5px] text-gray-500 mb-1">{formattedDate}</span>
+                      <span className="text-[18px] font-bold text-gray-900 leading-none mb-1">
+                        {formatAmount(invoice.totalAmount)}
+                      </span>
+                      <span className="text-[11.5px] text-gray-500 leading-tight">
+                        Paid : {formatAmount(paidAmount)}
+                      </span>
+                      <span className="text-[11.5px] font-bold text-gray-800 leading-tight">
+                        Balance : {formatAmount(balanceAmount)}
+                      </span>
+                      <span className="text-[11.5px] text-gray-500 leading-tight mt-0.5">
+                        Current Balance : {formatAmount(currentBalance)}
                       </span>
                     </div>
-                  </td>
-                </tr>
-              ))}
-              {invoices.length === 0 && (
-                <tr>
-                  <td colSpan="6" className="text-center py-8 text-gray-500 text-[14px]">No Sales Return records found.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+
+                  </div>
+
+                  {/* Actions Bottom Bar */}
+                  <div className="border-t border-gray-100 mt-3 pt-3 flex justify-between items-center px-1">
+                    <button 
+                      onClick={() => window.open('/bill/' + invoice.invoiceNo, '_blank')}
+                      className="text-[#ffc107] border border-[#ffc107] hover:bg-[#fff9e6] px-4 py-1.5 rounded-[4px] text-[13px] font-medium flex items-center gap-1.5 transition-colors"
+                    >
+                      <Printer className="w-4 h-4" /> Print
+                    </button>
+                    <button 
+                      onClick={() => navigate('/admin/sales-return-invoice?id=' + invoice.id)}
+                      className="text-[#17a2b8] border border-[#17a2b8] hover:bg-[#eaf6f8] px-4 py-1.5 rounded-[4px] text-[13px] font-medium flex items-center gap-1.5 transition-colors"
+                    >
+                      <Edit className="w-4 h-4" /> Edit
+                    </button>
+                    <button 
+                      onClick={() => handleDeleteInvoice(invoice.id)}
+                      className="text-[#dc3545] border border-[#dc3545] hover:bg-[#fdf2f3] px-4 py-1.5 rounded-[4px] text-[13px] font-medium flex items-center gap-1.5 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" /> Delete
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+            
+            {invoices.length === 0 && (
+              <div className="bg-white p-8 text-center text-gray-500 rounded-[5px] shadow-sm border border-gray-200">
+                No Sales Return records found.
+              </div>
+            )}
+          </div>
         </div>
 
       </div>

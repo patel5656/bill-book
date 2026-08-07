@@ -226,7 +226,7 @@ exports.getInvoices = async (req, res) => {
   const { type } = req.query;
 
   try {
-    const whereClause = { companyId };
+    const whereClause = { companyId, deletedAt: null };
     if (type) {
       whereClause.type = type;
     }

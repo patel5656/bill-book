@@ -170,7 +170,7 @@ export function Dashboard() {
           />
           <SummaryCard 
             title={t('dashboard_page.recycle_bin')}
-            amount="0"
+            amount={metrics.recycleBin ? metrics.recycleBin.toString() : "0"}
             color="red" 
             icon={Trash2}
             isPrivacyOn={isPrivacyOn}

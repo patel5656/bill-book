@@ -48,6 +48,10 @@ export default function PageSettingModal({ isOpen, onClose, defaultLabel = "50mm
     showHeading: true,
     hideBarcode: false,
     showDiscount: false,
+    showSize: false,
+    showColor: false,
+    showImei: false,
+    showBatchNo: false,
     barcodeHeading: 'SWAYAM BILL',
     headingFontSize: '',
     productFontSize: '20px',
@@ -99,6 +103,10 @@ export default function PageSettingModal({ isOpen, onClose, defaultLabel = "50mm
         showHeading: labelData.showHeading ?? true,
         hideBarcode: labelData.hideBarcode || false,
         showDiscount: labelData.showDiscount || false,
+        showSize: labelData.showSize || false,
+        showColor: labelData.showColor || false,
+        showImei: labelData.showImei || false,
+        showBatchNo: labelData.showBatchNo || false,
         barcodeHeading: labelData.barcodeHeading || 'SWAYAM BILL',
         headingFontSize: labelData.headingFontSize || '',
         productFontSize: labelData.productFontSize || '20px',
@@ -331,7 +339,7 @@ export default function PageSettingModal({ isOpen, onClose, defaultLabel = "50mm
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-2 mb-6">
                 <div className="flex flex-col gap-3">
                   <ToggleSwitch label="GRN Number" checked={barcodeSettings.grnNumber} onChange={() => handleBarcodeSettingToggle('grnNumber')} />
-                  <ToggleSwitch label="Zero Price" checked={barcodeSettings.zeroPrice} onChange={() => handleBarcodeSettingToggle('zeroPrice')} />
+
                   <ToggleSwitch label="Show Brand" checked={barcodeSettings.showBrand} onChange={() => handleBarcodeSettingToggle('showBrand')} />
                   <ToggleSwitch label="Show MRP" checked={barcodeSettings.showMRP} onChange={() => handleBarcodeSettingToggle('showMRP')} />
                   <ToggleSwitch label="Show Additional Info" checked={barcodeSettings.showAdditionalInfo} onChange={() => handleBarcodeSettingToggle('showAdditionalInfo')} />
@@ -343,11 +351,13 @@ export default function PageSettingModal({ isOpen, onClose, defaultLabel = "50mm
                   <ToggleSwitch label="Double MRP" checked={barcodeSettings.doubleMRP} onChange={() => handleBarcodeSettingToggle('doubleMRP')} />
                   <ToggleSwitch label="Cross MRP" checked={barcodeSettings.crossMRP} onChange={() => handleBarcodeSettingToggle('crossMRP')} />
                   <ToggleSwitch label="Show Border" checked={barcodeSettings.showBorder} onChange={() => handleBarcodeSettingToggle('showBorder')} />
+                  <ToggleSwitch label="Show Size" checked={barcodeSettings.showSize} onChange={() => handleBarcodeSettingToggle('showSize')} />
+                  <ToggleSwitch label="Show Color" checked={barcodeSettings.showColor} onChange={() => handleBarcodeSettingToggle('showColor')} />
                 </div>
                 
                 <div className="flex flex-col gap-3">
                   <ToggleSwitch label="Show Category" checked={barcodeSettings.showCategory} onChange={() => handleBarcodeSettingToggle('showCategory')} />
-                  <ToggleSwitch label="Show Auto Quantity" checked={barcodeSettings.showAutoQuantity} onChange={() => handleBarcodeSettingToggle('showAutoQuantity')} />
+
                   <ToggleSwitch label="Show Location" checked={barcodeSettings.showLocation} onChange={() => handleBarcodeSettingToggle('showLocation')} />
                   <ToggleSwitch label="Show Unit" checked={barcodeSettings.showUnit} onChange={() => handleBarcodeSettingToggle('showUnit')} />
                   <ToggleSwitch label="Show Multi Line" checked={barcodeSettings.showMultiLine} onChange={() => handleBarcodeSettingToggle('showMultiLine')} />
@@ -355,6 +365,8 @@ export default function PageSettingModal({ isOpen, onClose, defaultLabel = "50mm
                   <ToggleSwitch label="Show Heading" checked={barcodeSettings.showHeading} onChange={() => handleBarcodeSettingToggle('showHeading')} />
                   <ToggleSwitch label="Hide Barcode" checked={barcodeSettings.hideBarcode} onChange={() => handleBarcodeSettingToggle('hideBarcode')} />
                   <ToggleSwitch label="Show Discount" checked={barcodeSettings.showDiscount} onChange={() => handleBarcodeSettingToggle('showDiscount')} />
+                  <ToggleSwitch label="Show IMEI" checked={barcodeSettings.showImei} onChange={() => handleBarcodeSettingToggle('showImei')} />
+                  <ToggleSwitch label="Show Batch No" checked={barcodeSettings.showBatchNo} onChange={() => handleBarcodeSettingToggle('showBatchNo')} />
                 </div>
               </div>
 

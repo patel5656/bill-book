@@ -24,7 +24,7 @@ import {
 import { cn } from '../utils';
 import { useSettings } from '../context/SettingsContext';
 
-import { getTransactions } from '../api/inventory';
+import { getTransactions, deleteTransaction } from '../api/inventory';
 import { getCollectionReport } from '../api/financial';
 
 export function SalesInvoiceSummary() {
@@ -132,9 +132,16 @@ export function SalesInvoiceSummary() {
   }, [location.pathname]);
   const dateInputRef = useRef(null);
 
-  const handleDelete = (id) => {
-    // In future, call delete API here
-    setSalesData(prevData => prevData.filter(item => item.id !== id));
+  const handleDelete = async (id) => {
+    if (window.confirm("Are you sure you want to delete this invoice?")) {
+      try {
+        await deleteTransaction(id);
+        setSalesData(prevData => prevData.filter(item => item.id !== id));
+      } catch (error) {
+        console.error("Failed to delete invoice", error);
+        alert("Failed to delete invoice");
+      }
+    }
   };
 
   const handlePrint = () => {

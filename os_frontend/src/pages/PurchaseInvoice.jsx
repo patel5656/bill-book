@@ -240,14 +240,18 @@ export function PurchaseInvoice() {
   });
 
   const [rows, setRows] = useState([createEmptyRow()]);
-  const [productSearchMode, setProductSearchMode] = useState('Product Name');
+  const [productSearchMode, setProductSearchMode] = useState(() => {
+    return localStorage.getItem('purchaseInvoice_productSearchMode') || 'Product Name';
+  });
   const [availableBatches, setAvailableBatches] = useState({});
   
   const searchModes = ['Product Name', 'Product Code', 'Barcode', 'Batch No'];
   const handleToggleSearchMode = () => {
     const currentIndex = searchModes.indexOf(productSearchMode);
     const nextIndex = (currentIndex + 1) % searchModes.length;
-    setProductSearchMode(searchModes[nextIndex]);
+    const nextMode = searchModes[nextIndex];
+    setProductSearchMode(nextMode);
+    localStorage.setItem('purchaseInvoice_productSearchMode', nextMode);
   };
 
   const fetchAvailableBatches = async (productId, autoFillIndex = null) => {
@@ -301,13 +305,16 @@ export function PurchaseInvoice() {
     const product = products.find(p => p.id === parseInt(productId));
     if (!product) return;
 
-    // Check if this product already exists in another row
     const existingIndex = rows.findIndex((r, i) => i !== index && parseInt(r.productId) === product.id);
 
     if (existingIndex !== -1) {
       // Product already in list — increment its qty, reset current row to empty
       const newRows = [...rows];
-      newRows[existingIndex] = { ...newRows[existingIndex], qty: Number(newRows[existingIndex].qty) + 1 };
+      newRows[existingIndex] = { 
+        ...newRows[existingIndex], 
+        qty: (Number(newRows[existingIndex].qty) || 0) + 1,
+        primaryOpeningQty: (Number(newRows[existingIndex].primaryOpeningQty) || 0) + 1
+      };
       newRows[index] = createEmptyRow(); // clear the row user was typing in
       setRows(newRows);
     } else {      // New product — fill current row
@@ -552,7 +559,7 @@ export function PurchaseInvoice() {
 
   const colVisible = {
     sno: true, productCode: settings.showProductCode, brand: settings.showCompany, product: true,
-    batch: true, qty: settings.manualQty, primaryOpeningQty: settings.primaryOpeningQty, pUnit: settings.pUnit, secOpeningQty: settings.secOpeningQty, sUnit: settings.sUnit,
+    batch: true, qty: false, primaryOpeningQty: settings.primaryOpeningQty, pUnit: settings.pUnit, secOpeningQty: settings.secOpeningQty, sUnit: settings.sUnit,
     hsn: settings.showHSN, gst: settings.showGST, freeQty: settings.showFreeQty,
     mrp: settings.showMRP,
     salePrice: false,

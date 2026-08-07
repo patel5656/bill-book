@@ -6,7 +6,9 @@ import {
   Plus, 
   X, 
   Search,
-  ArrowDownAZ
+  ArrowDownAZ,
+  Edit,
+  Trash2
 } from 'lucide-react';
 import { CollectionReportModal } from '../components/CollectionReportModal';
 import { LoadingSheetModal } from '../components/LoadingSheetModal';
@@ -209,41 +211,94 @@ export function Quotation() {
           </div>
         </div>
 
-        {/* Table Body */}
-        <div className="flex-1 bg-white overflow-auto">
-          <table className="w-full text-left border-collapse">
-            <thead className="bg-[#f8f9fa] sticky top-0">
-              <tr>
-                <th className="px-4 py-3 text-[13px] font-bold text-gray-700 border-b border-gray-200">#</th>
-                <th className="px-4 py-3 text-[13px] font-bold text-gray-700 border-b border-gray-200">Quotation No</th>
-                <th className="px-4 py-3 text-[13px] font-bold text-gray-700 border-b border-gray-200">Customer Name</th>
-                <th className="px-4 py-3 text-[13px] font-bold text-gray-700 border-b border-gray-200">Date</th>
-                <th className="px-4 py-3 text-[13px] font-bold text-gray-700 border-b border-gray-200 text-right">Amount</th>
-                <th className="px-4 py-3 text-[13px] font-bold text-gray-700 border-b border-gray-200 text-center">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoices.map((row, idx) => (
-                <tr key={row.id} className="border-b border-gray-100 hover:bg-gray-50">
-                  <td className="px-4 py-3 text-[13px] text-gray-600">{idx + 1}</td>
-                  <td className="px-4 py-3 text-[13px] font-medium text-gray-800">{row.invoiceNo}</td>
-                  <td className="px-4 py-3 text-[14px] font-bold text-gray-900">{row.customer?.name || 'Cash'}</td>
-                  <td className="px-4 py-3 text-[13px] text-gray-600">{new Date(row.date).toLocaleDateString()}</td>
-                  <td className="px-4 py-3 text-[13px] font-bold text-gray-800 text-right">₹{(row.totalAmount || 0).toFixed(2)}</td>
-                  <td className="px-4 py-3 text-center">
-                    <span className={`px-2 py-1 rounded text-[11px] font-bold tracking-wide ${row.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
-                      {row.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-              {invoices.length === 0 && (
-                <tr>
-                  <td colSpan="6" className="text-center py-8 text-gray-500 text-[14px]">No Quotation records found.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+        {/* Main Content Area */}
+        <div className="flex-1 bg-[#f0f2f5] overflow-auto custom-scrollbar p-3">
+          <div className="max-w-[1200px] mx-auto space-y-3">
+            {invoices.map((invoice, index) => {
+              const paidAmount = invoice.status === 'PAID' ? invoice.totalAmount : 0;
+              const balanceAmount = invoice.totalAmount - paidAmount;
+              const currentBalance = invoice.customer?.currentBalance || invoice.totalAmount;
+              const formattedDate = invoice.date ? new Date(invoice.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-') : '';
+
+              return (
+                <div key={invoice.id} className="bg-white rounded-[5px] shadow-sm border border-gray-200 p-3">
+                  <div className="flex justify-between items-start">
+                    
+                    {/* Left Side */}
+                    <div className="flex flex-col">
+                      <div className="flex items-center gap-1.5 text-gray-500 mb-1">
+                        <span className="font-bold text-[14px] text-gray-800">{index + 1}.</span>
+                        <input type="checkbox" className="w-3.5 h-3.5 cursor-pointer rounded-sm border-gray-300" />
+                        <span className="text-[12.5px] ml-1">#Quotation No : {invoice.invoiceNo}</span>
+                      </div>
+                      <div className="text-[15px] font-medium text-gray-700 leading-tight">
+                        {invoice.customer?.name || 'Unknown Supplier'}
+                      </div>
+                      <div className="text-[12px] font-bold text-gray-800 mt-1">
+                        User : {invoice.user?.name || 'SUPERADMIN'}
+                      </div>
+                    </div>
+
+                    {/* Right Side */}
+                    <div className="flex flex-col items-end text-right">
+                      <span className="text-[12.5px] text-gray-500 mb-1">{formattedDate}</span>
+                      <span className="text-[18px] font-bold text-gray-900 leading-none mb-1">
+                        {invoice.totalAmount ? invoice.totalAmount.toLocaleString('en-IN') : '0'}
+                      </span>
+                      <span className="text-[11.5px] text-gray-500 leading-tight">
+                        Paid : {paidAmount ? paidAmount.toLocaleString('en-IN') : '0'}
+                      </span>
+                      <span className="text-[11.5px] font-bold text-gray-800 leading-tight">
+                        Balance : {balanceAmount ? balanceAmount.toLocaleString('en-IN') : '0'}
+                      </span>
+                      <span className="text-[11.5px] text-gray-500 leading-tight mt-0.5">
+                        Current Balance : {currentBalance ? currentBalance.toLocaleString('en-IN') : '0'}
+                      </span>
+                    </div>
+
+                  </div>
+
+                  {/* Actions Bottom Bar */}
+                  <div className="border-t border-gray-100 mt-3 pt-3 flex justify-between items-center px-1">
+                    <button 
+                      onClick={() => window.open(`/bill/${invoice.invoiceNo}`, '_blank')}
+                      className="text-[#ffc107] border border-[#ffc107] hover:bg-[#fff9e6] px-4 py-1.5 rounded-[4px] text-[13px] font-medium flex items-center gap-1.5 transition-colors"
+                    >
+                      <Printer className="w-4 h-4" /> Print
+                    </button>
+                    <button 
+                      onClick={() => navigate(`/admin/quotation-invoice?id=${invoice.id}`)}
+                      className="text-[#17a2b8] border border-[#17a2b8] hover:bg-[#eaf6f8] px-4 py-1.5 rounded-[4px] text-[13px] font-medium flex items-center gap-1.5 transition-colors"
+                    >
+                      <Edit className="w-4 h-4" /> Edit
+                    </button>
+                    <button 
+                      onClick={async () => {
+                        if (window.confirm("Are you sure you want to delete this quotation?")) {
+                          try {
+                            await apiClient.delete(`/inventory/${invoice.id}`);
+                            fetchInvoices();
+                          } catch (err) {
+                            console.error(err);
+                            alert("Failed to delete quotation");
+                          }
+                        }
+                      }}
+                      className="text-[#dc3545] border border-[#dc3545] hover:bg-[#fdf2f3] px-4 py-1.5 rounded-[4px] text-[13px] font-medium flex items-center gap-1.5 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" /> Delete
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+            
+            {invoices.length === 0 && (
+              <div className="bg-white p-8 text-center text-gray-500 rounded-[5px] shadow-sm border border-gray-200">
+                No quotations found matching the criteria.
+              </div>
+            )}
+          </div>
         </div>
 
       </div>

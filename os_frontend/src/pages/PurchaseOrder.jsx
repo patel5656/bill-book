@@ -387,14 +387,18 @@ export function PurchaseOrder() {
   const [holdSuccessMsgs, setHoldSuccessMsgs] = useState([]);
 
 
-  const [productSearchMode, setProductSearchMode] = useState('Product Name');
+  const [productSearchMode, setProductSearchMode] = useState(() => {
+    return localStorage.getItem('purchaseOrder_productSearchMode') || 'Product Name';
+  });
   const [availableBatches, setAvailableBatches] = useState({});
 
   const searchModes = ['Product Name', 'Product Code', 'Barcode', 'Batch No'];
   const handleToggleSearchMode = () => {
     const currentIndex = searchModes.indexOf(productSearchMode);
     const nextIndex = (currentIndex + 1) % searchModes.length;
-    setProductSearchMode(searchModes[nextIndex]);
+    const nextMode = searchModes[nextIndex];
+    setProductSearchMode(nextMode);
+    localStorage.setItem('purchaseOrder_productSearchMode', nextMode);
   };
 
   const fetchAvailableBatches = async (productId, autoFillIndex = null) => {
@@ -485,6 +489,20 @@ export function PurchaseOrder() {
       setRows(newRows);
       return;
     }
+
+    const existingIndex = newRows.findIndex((r, i) => i !== index && r.productId === parseInt(productId));
+    if (existingIndex !== -1) {
+      newRows[existingIndex] = {
+        ...newRows[existingIndex],
+        qty: (Number(newRows[existingIndex].qty) || 0) + 1,
+        primaryOpeningQty: (Number(newRows[existingIndex].primaryOpeningQty) || 0) + 1
+      };
+      
+      newRows[index] = createEmptyRow();
+      setRows(newRows);
+      return;
+    }
+
     const product = products.find(p => p.id === parseInt(productId));
     if (product) {
       newRows[index] = {
@@ -623,7 +641,7 @@ export function PurchaseOrder() {
 
   const colVisible = {
     sno: true, productCode: settings.showProductCode, brand: settings.showCompany,
-    product: true, batch: settings.showBatchNo, qty: settings.manualQty,
+    product: true, batch: settings.showBatchNo, qty: false,
     primaryOpeningQty: settings.primaryOpeningQty, pUnit: settings.pUnit, secOpeningQty: settings.secOpeningQty, sUnit: settings.sUnit,
     hsn: settings.showHSN, gst: settings.showGST, freeQty: settings.showFreeQty,
     mrp: settings.showMRP,

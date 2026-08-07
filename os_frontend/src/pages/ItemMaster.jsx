@@ -24,6 +24,7 @@ export function ItemMaster() {
   const [rows, setRows] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [viewMode, setViewMode] = useState('items'); // 'items' | 'boms'
+  const [showQuantities, setShowQuantities] = useState(false);
 
   // Filter & Search States
   const [searchQuery, setSearchQuery] = useState('');
@@ -304,6 +305,16 @@ export function ItemMaster() {
                 <option key={cat} value={cat}>{cat}</option>
               ))}
             </select>
+            
+            <div className="flex items-center gap-2 border border-gray-300 rounded-[3px] px-3 py-2 bg-white shadow-sm w-full sm:w-auto">
+              <span className="text-[13px] font-bold text-gray-700 whitespace-nowrap">Detailed Qty</span>
+              <div 
+                onClick={() => setShowQuantities(!showQuantities)}
+                className={`w-[36px] h-[20px] rounded-full relative cursor-pointer transition-colors ${showQuantities ? 'bg-[#4F46E5]' : 'bg-gray-400'}`}
+              >
+                <div className={`w-[16px] h-[16px] bg-white rounded-full absolute top-[2px] shadow-sm transition-transform ${showQuantities ? 'translate-x-[18px]' : 'translate-x-[2px]'}`}></div>
+              </div>
+            </div>
 
             <select value={filterBrand} onChange={e => setFilterBrand(e.target.value)} className="border border-gray-300 rounded-[3px] px-3 py-2 text-[13px] outline-none bg-white text-gray-700 w-full sm:w-[140px] shadow-sm">
               <option value="">All Brands</option>
@@ -344,7 +355,14 @@ export function ItemMaster() {
                   <th className="py-2 px-3 font-medium text-right">MRP</th>
                   <th className="py-2 px-3 font-medium text-right">Sale Price</th>
                   <th className="py-2 px-3 font-medium text-right">Loyalty Pts</th>
-                  <th className="py-2 px-3 font-medium text-right">Stock</th>
+                  {showQuantities ? (
+                    <>
+                      <th className="py-2 px-3 font-medium text-right">P.QTY</th>
+                      <th className="py-2 px-3 font-medium text-right">S.QTY</th>
+                    </>
+                  ) : (
+                    <th className="py-2 px-3 font-medium text-right">Stock</th>
+                  )}
                   <th className="py-2 px-3 pr-5 font-medium text-right">Actions</th>
                 </tr>
               </thead>
@@ -393,13 +411,20 @@ export function ItemMaster() {
                     <td className="py-2 px-3 text-gray-500 font-medium text-right">₹{row.mrp}</td>
                     <td className="py-2 px-3 text-gray-800 font-bold text-right">₹{row.price}</td>
                     <td className="py-2 px-3 text-blue-600 font-bold text-right">{row.creditSalePrice || 0}</td>
-                    <td className="py-2 px-3 text-gray-800 font-bold text-right">
-                      {row.qty < 20 ? (
-                        <span className="text-red-600">{row.qty}</span>
-                      ) : (
-                        row.qty
-                      )}
-                    </td>
+                    {showQuantities ? (
+                      <>
+                        <td className="py-2 px-3 text-gray-800 font-bold text-right">{row.qty || 0}</td>
+                        <td className="py-2 px-3 text-gray-800 font-bold text-right">{row.secOpeningQty || 0}</td>
+                      </>
+                    ) : (
+                      <td className="py-2 px-3 text-gray-800 font-bold text-right">
+                        {row.qty < 20 ? (
+                          <span className="text-red-600">{row.qty || 0}</span>
+                        ) : (
+                          row.qty || 0
+                        )}
+                      </td>
+                    )}
                     <td className="py-2 px-3 pr-5">
                       <div className="flex items-center justify-end gap-0.5">
                         <button 
@@ -431,7 +456,7 @@ export function ItemMaster() {
                 )})}
                 {filteredRows.length === 0 && (
                   <tr>
-                    <td colSpan={viewMode === 'boms' ? "14" : "12"} className="py-8 text-center text-gray-500 text-[13px]">
+                    <td colSpan={viewMode === 'boms' ? (showQuantities ? "15" : "14") : (showQuantities ? "13" : "12")} className="py-8 text-center text-gray-500 text-[13px]">
                       No {viewMode === 'boms' ? 'BOMs' : 'Items'} found matching your filters.
                     </td>
                   </tr>
